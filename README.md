@@ -1,4 +1,7 @@
 
+
+
+Dependencies:
 ```
 sudo apt update
 sudo apt install libasound2-dev libjack-jackd2-dev \
@@ -9,4 +12,13 @@ sudo apt install libasound2-dev libjack-jackd2-dev \
     libwebkit2gtk-4.1-dev \
     libegl-dev \
     libglu1-mesa-dev mesa-common-dev
+```
+
+How to build VST:
+```
+cd VST/
+mkdir build
+cd build
+cmake ..
+make
 ```
