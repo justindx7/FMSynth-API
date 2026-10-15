@@ -1,5 +1,6 @@
 #pragma once
 
+#include "juce_core/juce_core.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 //==============================================================================
@@ -44,5 +45,19 @@ public:
 
 private:
     //==============================================================================
+    juce::AudioProcessorValueTreeState parameters;
+
+    std::atomic<float> *templateParameter;
+
+    juce::NormalisableRange<float> templateRange = {0.01f, 1.6f, 0.01f};
+
+    float startingValues[1] = {0.5};
+
+
+    juce::NormalisableRange<float> normalisableRanges[1] = {templateRange};
+    std::string parameterNames[1] = {"template"};
+    juce::ParameterID templateParam {"uTemplate", 1};
+    juce::ParameterID parameterIDs[1] = {templateParam};
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };
