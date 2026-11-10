@@ -22,7 +22,6 @@ float Voice::process() {
                 modulations[connection.destination] += out;
             }
         }
-
         if (router.algo6.is_carrier[i]) {
             output += out;
         }

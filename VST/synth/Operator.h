@@ -6,9 +6,11 @@
 class Operator {
     public:
         void prepareToPlay(double sampleRate, int samplesPerBlock);
-        double process(double modulation);
         void setFrequency(double _frequency);
         void setAmplitude(double _amplitude);
+        void note_on();
+        void note_off();
+        double process(double modulation);
     private:
         Envelope envelope;
 
