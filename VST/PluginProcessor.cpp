@@ -98,6 +98,7 @@ void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     // Use this method as the place to do any pre-playback
     // initialisation that you need..
     juce::ignoreUnused (sampleRate, samplesPerBlock);
+    OP1.prepareToPlay(sampleRate,samplesPerBlock);
 }
 
 void AudioPluginAudioProcessor::releaseResources()
@@ -138,7 +139,6 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ScopedNoDenormals noDenormals;
     auto totalNumInputChannels  = getTotalNumInputChannels();
     auto totalNumOutputChannels = getTotalNumOutputChannels();
-
     // In case we have more outputs than inputs, this code clears any output
     // channels that didn't contain input data, (because these aren't
     // guaranteed to be empty - they may contain garbage).
@@ -154,10 +154,19 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     // the samples and the outer loop is handling the channels.
     // Alternatively, you can process the samples with the channels
     // interleaved by keeping the same state.
+    
+    // TODO make this better
+    auto* left_channel = buffer.getWritePointer (0);
+    auto* right_channel = buffer.getWritePointer (1);
+        for (int sample_index = 0; sample_index < buffer.getNumSamples(); ++sample_index){
+             float sample = OP1.process() * 0.8;
+             left_channel[sample_index] = sample;
+             right_channel[sample_index] = sample;
+        }
+
     for (int channel = 0; channel < totalNumInputChannels; ++channel)
     {
         auto* channelData = buffer.getWritePointer (channel);
-        juce::ignoreUnused (channelData);
         // ..do something to the data...
     }
 }

@@ -1,0 +1,31 @@
+#include "Voice.h"
+#include <iostream>
+
+
+void Voice::prepareToPlay(double sampleRate, int samplesPerBlock) {
+    for(Operator& op : operators) {
+        op.prepareToPlay(sampleRate, samplesPerBlock);
+    }
+}
+
+float Voice::process() {
+    std::array<float, 6> modulations{};
+    float output = 0;
+
+    for (size_t i = operators.size(); i --> 0;) {
+        // calculate all the sample outputs at once
+        float out = operators[i].process(modulations[i]);
+
+        for (size_t k = 0; k < router.algo6.num_connections; k++) {
+            const auto &connection = router.algo6.routing[k];
+            if(connection.source == i){
+                modulations[connection.destination] += out;
+            }
+        }
+
+        if (router.algo6.is_carrier[i]) {
+            output += out;
+        }
+    }
+    return output;
+}
