@@ -3,6 +3,7 @@
 #include "Voice.h"
 #include <array>
 #include <cstdint>
+#include <optional>
 
 class SynthEngine {
   public:
@@ -13,10 +14,10 @@ class SynthEngine {
 
   private:
       double midi_to_hertz(int midi_note);
+      std::optional<int> find_voice();
       static constexpr int n_voices = 8;
       std::array<Voice,n_voices> voices{};
-      std::array<bool,n_voices> is_playing{};
       std::array<int8_t,128> note_to_voice{};
       size_t n_voices_playing = 0;
-      const float master_gain = (1.0 / std::sqrt(n_voices));
+      const float master_gain = (1.0 / std::sqrt(n_voices + 2));
 };

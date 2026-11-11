@@ -10,6 +10,7 @@ class Operator {
         void setAmplitude(double _amplitude);
         void note_on();
         void note_off();
+        bool is_playing() const;
         double process(double modulation);
     private:
         Envelope envelope;

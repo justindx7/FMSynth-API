@@ -21,6 +21,14 @@ void Voice::note_off() {
     }
 }
 
+bool Voice::is_active() const{
+    for(const auto& op : operators){
+        if(op.is_playing()){
+            return true;
+        }
+    }
+    return false;
+}
 
 float Voice::process() {
     std::array<float, 6> modulations{};

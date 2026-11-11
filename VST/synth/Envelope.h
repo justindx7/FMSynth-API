@@ -6,6 +6,7 @@ class Envelope {
     void note_on();
     void note_off();
     void set_adsr(double attack_time, double  decay_time, double _sustain, double release_time);
+    bool is_playing() const;
     float process();
 
   private:

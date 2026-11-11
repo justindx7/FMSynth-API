@@ -1,5 +1,6 @@
 #include "SynthEngine.h"
 #include <cmath>
+#include <optional>
 
 void SynthEngine::prepareToPlay(double sampleRate, int samplesPerBlock) {
     for (auto &voice : voices) {
@@ -8,16 +9,23 @@ void SynthEngine::prepareToPlay(double sampleRate, int samplesPerBlock) {
     note_to_voice.fill(-1);
 }
 
-void SynthEngine::note_on(int midi_note , float velocity) {
-    if(n_voices_playing < n_voices) {
-        for(size_t voice_index = 0; voice_index < n_voices; voice_index++) {
-            if(!is_playing[voice_index]){
-                is_playing[voice_index] = true;
-                note_to_voice[midi_note] = voice_index;
-                voices[voice_index].note_on(midi_to_hertz(midi_note),velocity);
-                n_voices_playing++;
-                break;
-            }
+// TODO maybe implement voice stealing
+std::optional<int> SynthEngine::find_voice() {
+    for(size_t voice_index = 0; voice_index < n_voices; voice_index++) {
+        if(!voices[voice_index].is_active()) {
+            return voice_index;
+        }
+    }
+    return std::nullopt;
+}
+
+void SynthEngine::note_on(int midi_note, float velocity) {
+    if (n_voices_playing < n_voices) {
+        std::optional<int> voice_index = find_voice();
+        if(voice_index.has_value()){
+            note_to_voice[midi_note] = voice_index.value();
+            voices[voice_index.value()].note_on(midi_to_hertz(midi_note), velocity);
+            n_voices_playing++;
         }
     }
 }
@@ -27,7 +35,6 @@ void SynthEngine::note_off(int midi_note) {
         n_voices_playing--;
         uint8_t voice_index = note_to_voice[midi_note];
         voices[voice_index].note_off();
-        is_playing[voice_index] = false;
         note_to_voice[midi_note] = -1;
     }
 }

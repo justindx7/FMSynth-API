@@ -21,6 +21,10 @@ void Operator::note_off() {
     envelope.note_off();
 }
 
+bool Operator::is_playing() const{
+    return envelope.is_playing();
+}
+
 double Operator::process(double modulation) {
     double output = (amplitude * envelope.process()) * std::sin(2 * std::numbers::pi * phase + modulation);
     phase += frequency / sample_rate; 
