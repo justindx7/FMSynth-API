@@ -20,7 +20,11 @@ file(GLOB SYNTH_FILES "synth/*.cpp")
 set(ALL_SOURCE_FILES
     PluginEditor.cpp
     PluginProcessor.cpp
-    ${SYNTH_FILES}
+    synth/Envelope.cpp
+    synth/Router.cpp
+    synth/Operator.cpp
+    synth/Voice.cpp
+    synth/SynthEngine.cpp
 )
 
 target_sources(FMSynth

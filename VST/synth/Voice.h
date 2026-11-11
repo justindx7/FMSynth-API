@@ -7,9 +7,10 @@
 class Voice {
     public:
         void prepareToPlay(double sampleRate, int samplesPerBlock);
+        void note_on(double frequency, double velocity);
+        void note_off();
         float process();
     private:
-        bool isPlaying = false;
         std::array<Operator, 6> operators{};
         Router router;
 };

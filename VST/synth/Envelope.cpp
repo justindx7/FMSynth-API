@@ -1,7 +1,10 @@
 #include "Envelope.h"
+#include <iostream>
+#include <ostream>
 
 void Envelope::prepareToPlay(double sampleRate, int samplesPerBlock) {
     sample_rate = sampleRate;
+    set_adsr(0.5, 0.4, 0.7, 0.5);
 }
 
 void Envelope::note_on() {
@@ -10,13 +13,14 @@ void Envelope::note_on() {
 
 void Envelope::note_off() {
     state = Envelope::States::RELEASE;
+    release_incr = (output / (sample_rate * release_time));
 }
 
-void Envelope::set_adsr(double attack_time, double  decay_time, double _sustain, double release_time) {
-    attack_incr = (1.f / (sample_rate * attack_time));
-    attack_incr = (1.f / (sample_rate * decay_time));
+void Envelope::set_adsr(double attack_time, double  decay_time, double _sustain, double _release_time) {
+    attack_incr = (1.0 / (sample_rate * attack_time));
+    decay_incr  = ((1.0 - _sustain) / (sample_rate * decay_time));
     sustain = _sustain;
-    attack_incr = (1.f / (sample_rate * release_time));
+    release_time = _release_time;
 }
 
 float Envelope::process() {

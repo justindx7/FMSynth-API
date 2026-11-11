@@ -23,7 +23,8 @@ class Envelope {
 
     double attack_incr = 0.0f;
     double decay_incr = 0.0f;
-    double sustain = 0.8f;
+    double sustain = 0.0f;
     double release_incr = 0.0f;
+    double release_time = 0.0f;
 
 };

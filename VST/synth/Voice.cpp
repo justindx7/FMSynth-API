@@ -7,6 +7,20 @@ void Voice::prepareToPlay(double sampleRate, int samplesPerBlock) {
         op.prepareToPlay(sampleRate, samplesPerBlock);
     }
 }
+void Voice::note_on(double frequency, double velocity) {
+    for(auto& op : operators){
+        op.setFrequency(frequency);
+        op.setAmplitude(velocity);
+        op.note_on();
+    }
+}
+
+void Voice::note_off() {
+    for(auto& op : operators){
+        op.note_off();
+    }
+}
+
 
 float Voice::process() {
     std::array<float, 6> modulations{};
