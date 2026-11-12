@@ -30,6 +30,10 @@ bool Voice::is_active() const{
     return false;
 }
 
+void Voice::set_adsr(size_t op_index, double attack_time, double decay_time, double sustain, double release_time) {
+    operators[op_index];
+}
+
 float Voice::process() {
     std::array<float, 6> modulations{};
     float output = 0;

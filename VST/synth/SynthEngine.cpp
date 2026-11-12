@@ -39,14 +39,21 @@ void SynthEngine::note_off(int midi_note) {
     }
 }
 
-double SynthEngine::midi_to_hertz(int midi_note) {
+double SynthEngine::midi_to_hertz(const int midi_note) const {
     return 440.0 * std::pow(2.0, (midi_note - 69) / 12.0);
 }
 
 double SynthEngine::process() {
     double output = 0;
+    int n_voices_active = 0;
     for(auto& voice : voices) {
         output += voice.process();
+        if(voice.is_active()) {
+            n_voices_active++;
+        }
     }
-    return output * master_gain;
+    if(n_voices_active > 0) {
+        //output = output/n_voices_active;
+    }
+    return output * master_gain * 0.8;
 }

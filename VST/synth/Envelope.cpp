@@ -23,7 +23,7 @@ void Envelope::set_adsr(double attack_time, double  decay_time, double _sustain,
     release_time = _release_time;
 }
 
-bool Envelope::is_playing() const{
+bool Envelope::is_playing() const {
    return state != States::IDLE; 
 }
 
