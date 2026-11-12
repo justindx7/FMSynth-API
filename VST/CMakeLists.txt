@@ -14,18 +14,17 @@ juce_add_plugin(FMSynth
 
 juce_generate_juce_header(FMSynth)
 
-#file(GLOB HANDLER_FILES "handlers/*.cpp")
 #file(GLOB GUI_FILES "gui/*.cpp")
-#file(GLOB ARRANGER_FILES "arranger/*.cpp")
-#file(GLOB SERVICE_FILES "service/*.cpp")
+file(GLOB SYNTH_FILES "synth/*.cpp")
 
 set(ALL_SOURCE_FILES
     PluginEditor.cpp
     PluginProcessor.cpp
-    #${HANDLER_FILES}
-    #${GUI_FILES}
-    #${ARRANGER_FILES}
-    #${SERVICE_FILES}
+    synth/Envelope.cpp
+    synth/Router.cpp
+    synth/Operator.cpp
+    synth/Voice.cpp
+    synth/SynthEngine.cpp
 )
 
 target_sources(FMSynth

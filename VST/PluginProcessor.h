@@ -2,6 +2,9 @@
 
 #include "juce_core/juce_core.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "synth/Operator.h"
+#include "synth/SynthEngine.h"
+#include "synth/Voice.h"
 
 //==============================================================================
 class AudioPluginAudioProcessor final : public juce::AudioProcessor
@@ -58,6 +61,8 @@ private:
     std::string parameterNames[1] = {"template"};
     juce::ParameterID templateParam {"uTemplate", 1};
     juce::ParameterID parameterIDs[1] = {templateParam};
+
+    SynthEngine fm_synth;    
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };
