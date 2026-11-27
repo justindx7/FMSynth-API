@@ -1,10 +1,13 @@
-from model import Model
+from ast import operator
+
+from model import N_OPERATORS, Model
 import torch
 import torch.nn as nn
 from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 from torch.utils.data import DataLoader, random_split, TensorDataset
 import numpy as np
+from pprint import pprint
 
 device = torch.accelerator.current_accelerator().type if torch.accelerator.is_available() else "cpu" 
 
@@ -49,6 +52,16 @@ train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True, num_w
 validation_loader = DataLoader(validation_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
 test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
 
+def calculate_loss(pred, y, model):
+    for op_idx in range(6):
+        op_param = pred["operator"][op_idx]
+        offset = len(OPERATOR_PARAM_ORDER) * op_idx
+        for idx, param_name in enumerate(OPERATOR_PARAM_ORDER):
+            result = op_param[param_name] - y[idx + offset]
+            print(result)
+
+
+
 # TODO implement evaluate function
 def evaluate(model, dataloader, loss_fn, device):
     pass
@@ -83,23 +96,20 @@ def train_loop(model, train_dataloader, test_dataloader, loss_fn, optimizer):
         print("validation loss: " + str(validation_loss) + ", validation accuracy:" + str(validation_accuracy))
         print("-----------------------------------------------------------")
 
-
-maxes =  [
-            99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc6
-            3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc5
-            3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc4
-            3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc3
-            3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc2
-            3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc1
-            3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, # pitch eg rate & level 
-            31, 7, 1, 99, 99, 99, 99, 1, 5, 7, 48, # algorithm etc
-        ]
+OPERATOR_PARAM_ORDER = [
+    "eg_rate_1",
+    "eg_rate_2",
+    "eg_rate_3",
+    "eg_rate_4",
+    "eg_lvl_1",
+    "eg_lvl_2",
+    "eg_lvl_3",
+    "eg_lvl_4",
+    "output_level",
+    "coarse",
+    "fine",
+    "tune",
+]
 
 def calc_indicies_to_keep():
     operator_size = 21
@@ -114,42 +124,18 @@ def calc_indicies_to_keep():
     return keep_indices
 
 KEEP_INDICES = calc_indicies_to_keep()
-
-OPERATOR_PARAM_ORDER = [
-    "eg_rate_1",
-    "eg_rate_2",
-    "eg_rate_3",
-    "eg_rate_4",
-    "eg_lvl_1",
-    "eg_lvl_2",
-    "eg_lvl_3",
-    "eg_lvl_4",
-    "output_level",
-    "coarse",
-    "fine",
-    "tune",
-    "algorithm",
-    "feedback",
-]
-
 def remove_unused(patch_vector):
     return np.take(patch_vector, KEEP_INDICES)
 
-    
 if __name__ == "__main__":
-    maxes = remove_unused(maxes)
-    print(maxes)
-    model.forward()
 
     i = 0
     for instance in train_loader:
         if i == 1: break
-        
-        audio = instance['audio'][0]
-        patch = instance['patch'][0]
-        model = Model(audio)
-
-        maxes = torch.FloatTensor(maxes)
-        print(maxes - patch)
-        print(patch)
+        # QUESTION WILL THIS NOW PRINT THE SAME ORDER AS FORWARD?
+        print(remove_unused(instance['patch'][0]))
         i += 1
+
+
+    
+

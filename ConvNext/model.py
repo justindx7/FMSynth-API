@@ -14,22 +14,23 @@ class OperatorHead(nn.Module):
     def __init__(self, n_features):
         super().__init__()
         self.heads = nn.ModuleDict({
-            "output_level" : nn.Linear(n_features, 100),
-            "coarse" : nn.Linear(n_features, 32),
-            "fine" : nn.Linear(n_features, 100),
-            "tune" : nn.Linear(n_features, 14),
 
             #"osc_mode" : nn.Linear(n_features, 2), DATASET has the all ratio filter maybe later we can try to learn the osc_mode
             # Envelope
+            "eg_rate_1" : nn.Linear(n_features, 100),
+            "eg_rate_2" : nn.Linear(n_features, 100),
+            "eg_rate_3" : nn.Linear(n_features, 100),
+            "eg_rate_4" : nn.Linear(n_features, 100),
+
             "eg_lvl_1" : nn.Linear(n_features, 100),
             "eg_lvl_2" : nn.Linear(n_features, 100),
             "eg_lvl_3" : nn.Linear(n_features, 100),
             "eg_lvl_4" : nn.Linear(n_features, 100),
 
-            "eg_rate_1" : nn.Linear(n_features, 100),
-            "eg_rate_2" : nn.Linear(n_features, 100),
-            "eg_rate_3" : nn.Linear(n_features, 100),
-            "eg_rate_4" : nn.Linear(n_features, 100),
+            "output_level" : nn.Linear(n_features, 100),
+            "coarse" : nn.Linear(n_features, 32),
+            "fine" : nn.Linear(n_features, 100),
+            "tune" : nn.Linear(n_features, 15),
         })
 
     def forward(self, x):
@@ -56,10 +57,10 @@ class Model(nn.Module):
     
     def forward(self, x):
         features = self.convnext_part(x)
-        return {
-                "algorithm": self.algo_head(features),
-                "feedback": self.feedback_head(features),
-                "operator": [head(features) for head in self.operator_heads],
-        }
+        logits = []
+        for head in self.operator_heads:
+            logits.extend(head(features).values())
 
-model = Model().to(device)
+        logits.append(self.algo_head(features))
+        logits.append(self.feedback_head(features))
+        return logits
