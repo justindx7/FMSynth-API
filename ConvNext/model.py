@@ -18,7 +18,8 @@ class OperatorHead(nn.Module):
             "tune" : nn.Linear(n_features, 14),
             "coarse" : nn.Linear(n_features, 32),
             "fine" : nn.Linear(n_features, 100),
-            "osc_mode" : nn.Linear(n_features, 2),
+
+            #"osc_mode" : nn.Linear(n_features, 2), DATASET has the all ratio filter maybe later we can try to learn the osc_mode
             # Envelope
             "eg_lvl_1" : nn.Linear(n_features, 100),
             "eg_lvl_2" : nn.Linear(n_features, 100),
@@ -30,7 +31,6 @@ class OperatorHead(nn.Module):
             "eg_rate_3" : nn.Linear(n_features, 100),
             "eg_rate_4" : nn.Linear(n_features, 100),
         })
-        
 
     def forward(self, x):
         output = {}

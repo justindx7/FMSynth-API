@@ -1,10 +1,29 @@
 from model import Model
 import torch
 import torch.nn as nn
+from dx7pytorch import DXDataset
 
 device = torch.accelerator.current_accelerator().type if torch.accelerator.is_available() else "cpu" 
 
 N_EPOCH = 100
+FS = 48000
+VALID_NOTES = (48,50)
+VALID_VELOCITIES = (100)
+NOTE_ON_LEN = FS
+NOTE_OFF_LEN = FS
+SUBSAMPLE_RATIO = 1.0
+RANDOM_SEED = 1234
+
+dataset = DXDataset(
+    FS,
+    "./dataset/collection.bin",
+    valid_notes=VALID_NOTES,
+    valid_velocities=VALID_VELOCITIES,
+    note_on_len=NOTE_ON_LEN,
+    note_off_len=NOTE_OFF_LEN,
+    subsample_ratio = SUBSAMPLE_RATIO,
+    filter_function='all_ratio'
+)
 
 # TODO implement evaluate function
 def evaluate(model, dataloader, loss_fn, device):
