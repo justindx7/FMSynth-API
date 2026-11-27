@@ -15,9 +15,9 @@ class OperatorHead(nn.Module):
         super().__init__()
         self.heads = nn.ModuleDict({
             "output_level" : nn.Linear(n_features, 100),
-            "tune" : nn.Linear(n_features, 14),
             "coarse" : nn.Linear(n_features, 32),
             "fine" : nn.Linear(n_features, 100),
+            "tune" : nn.Linear(n_features, 14),
 
             #"osc_mode" : nn.Linear(n_features, 2), DATASET has the all ratio filter maybe later we can try to learn the osc_mode
             # Envelope
@@ -46,19 +46,20 @@ class Model(nn.Module):
         self.convnext_part = timm.create_model(
             model_name="convnextv2_tiny.fcmae",
             pretrained=True,
+            in_chans=1,
             num_classes=0,
         )
         n_features:int = self.convnext_part.num_features
         self.algo_head = nn.Linear(n_features, N_ALGORITHMS)
+        self.feedback_head = nn.Linear(n_features, 8)
         self.operator_heads = nn.ModuleList([OperatorHead(n_features) for i in range(N_OPERATORS)])
     
     def forward(self, x):
         features = self.convnext_part(x)
-        algo_out = self.algo_head(features)
-        operator_out = []
-        for op_head in self.operator_heads:
-            operator_out.append(op_head (features))
+        return {
+                "algorithm": self.algo_head(features),
+                "feedback": self.feedback_head(features),
+                "operator": [head(features) for head in self.operator_heads],
+        }
 
-        return {"algo" : algo_out, "operators" : operator_out}
-        
 model = Model().to(device)
