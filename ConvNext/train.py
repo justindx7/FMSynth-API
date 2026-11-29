@@ -23,6 +23,7 @@ SUBSAMPLE_RATIO = 0.1
 RANDOM_SEED = 1234
 
 
+# TODO make this better
 class Spectrogram(nn.Module):
     def __init__(self, n_fft=800, hop=200):
         super().__init__()
@@ -30,15 +31,25 @@ class Spectrogram(nn.Module):
         self.db = torchaudio.transforms.AmplitudeToDB(stype="power", top_db=None)
 
     def forward(self, audio):
-        return (self.spec(self.db(audio)) + 40.0) / 40.0
+        return (self.db(self.spec(audio)) + 40.0) / 40.0
 
 # TODO experiment with calculating the loss in diffrent ways
 def calculate_loss(pred, y):
     loss_fn = nn.CrossEntropyLoss()
     results = []
-    for i, p in enumerate(pred):
-        results.append(loss_fn(p, y[i]))
-    return torch.stack(results).mean()
+    n_heads = len(pred)
+
+    for i in range(n_heads):
+        results.append(loss_fn(pred[i], y[:, i]))
+    return torch.stack(results).mean(), results
+
+
+def calculate_accuracy(pred, y):
+    n_heads = len(pred)
+    results = []
+    for i in range(n_heads):
+        results.append(((pred[i].argmax(1)) == y[:, i]).float())
+    return torch.stack(results).mean(), results
 
 
 def evaluate(model, converter, dataloader):
@@ -53,11 +64,11 @@ def evaluate(model, converter, dataloader):
             y_batch = remove_unused(data['patch'].to(device))
 
             preds = model.forward(x_batch)
-            loss = calculate_loss(preds, y_batch)
+            loss, _ = calculate_loss(preds, y_batch)
             
             total_loss += loss.item() * y_batch.size(0)
-            # TODO calculate accuraccy
-            total_accuracy  += 1
+            acc, _ = calculate_accuracy(preds, y_batch)
+            total_accuracy += acc.item() * y_batch.size(0)
 
         average_loss = total_loss / dataset_size
         accuracy = total_accuracy / dataset_size
@@ -67,12 +78,11 @@ def evaluate(model, converter, dataloader):
 
 
 def train_loop(model, converter, train_dataloader, test_dataloader, optimizer):
-    n_epoch = 100
     best_loss = float("inf")
-    for epoch in range(n_epoch):
+    for epoch in range(N_EPOCH):
         epoch_loss = 0.0
         epoch_accuracy = 0.0
-        dataset_size = len(train_dataloader)
+        dataset_size = len(train_dataloader.dataset)
         model.train()
         for i, data in enumerate(train_dataloader):
             # zero the parameter gradients
@@ -82,21 +92,24 @@ def train_loop(model, converter, train_dataloader, test_dataloader, optimizer):
 
             # forward pass and computing prediction error
             preds = model.forward(x_batch)
-            loss = calculate_loss(preds, y_batch)
+            loss, _ = calculate_loss(preds, y_batch)
 
             # backpropagation
             loss.backward()
             optimizer.step()
-
-            epoch_loss += loss.item()
-            #epoch_accuracy += (pred.argmax(1) == y_batch).type(torch.float).sum().item()
+            
+            b_size = y_batch.size(0)
+            epoch_loss += loss.item() * b_size  
+            acc, _ = calculate_accuracy(preds, y_batch)
+            epoch_accuracy += acc.item() * b_size
         
-        if epoch_loss < best_loss:
-            best_loss = epoch_loss
-            torch.save(model.state_dict(), "best_model.pt")
 
         # evaluation of test set
         validation_loss, validation_accuracy = evaluate(model,converter, test_dataloader)
+        if validation_loss < best_loss:
+            best_loss = validation_loss
+            torch.save(model.state_dict(), "best_model.pt")
+
         print("Epoch: " + str(epoch) + ", " + "train loss: " + str(epoch_loss) + ", train accuracy: " + str(epoch_accuracy / dataset_size))
         print("validation loss: " + str(validation_loss) + ", validation accuracy:" + str(validation_accuracy))
         print("-----------------------------------------------------------")
@@ -143,7 +156,7 @@ def main():
     )
     print(f"dataset: {len(dataset)} items | train {len(train_data)} valid {len(validation_data)} test {len(test_data)}")
 
-    batch_size = 64
+    batch_size = 8
     train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
     validation_loader = DataLoader(validation_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
     test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
@@ -152,6 +165,7 @@ def main():
     model = Model().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-4)
     # add the schedular like sound2synth
+    train_loop(model,audio_to_spec, train_loader, validation_loader, optimizer)
 
 if __name__ == "__main__":
     main()
