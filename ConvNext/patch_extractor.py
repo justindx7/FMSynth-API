@@ -2,6 +2,7 @@ from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_rati
 from dx7pytorch import DXDataset
 import torch
 from torch.utils.data import DataLoader
+from makepatch import tensor_to_bulk_patches
 
 FS = 16000
 # amount of paralel processes
@@ -59,10 +60,10 @@ def main():
             3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
             99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc1
             3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, # pitch eg rate & level 
+            99, 99, 99, 99, 99, 99, 99, 99, # pitch eg rate & level
             31, 7, 1, 99, 99, 99, 99, 1, 5, 7, 48, # algorithm etc
             126, 126, 126, 126, 126, 126, 126, 126, 126, 126, # name
-            127 # operator on/off
+            # 127 # operator on/off EDIT: the operator on/off is not stored in the sysex file
     ]
 
     for i, data in enumerate(train_loader):
