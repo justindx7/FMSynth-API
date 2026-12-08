@@ -1,6 +1,7 @@
-"""DX7 Configuration feature prediction model"""
+"""Model definitions for DX7 configuration feature prediction model: PatchGenerator"""
 
 from torch import nn
+import torchaudio
 import timm
 
 # Model constants
@@ -9,7 +10,44 @@ N_ALGORITHMS = 32
 N_OPERATORS = 6
 N_FEEDBACK_MODES = 8
 
+TOTAL_CONFIGS = 136
+CONFIGS_PER_OPERATOR = 21
+
+
+def calc_config_indices_to_keep() -> list[int]:
+    """Return a list of the DX7 config indices that the model predicts"""
+    keep_indices = []
+    # for each operator keep 12 important configurations of the 21
+    for op in range(N_OPERATORS):
+        start = op * CONFIGS_PER_OPERATOR
+        keep_indices.extend(range(start, start + 8))  # eg_rate_1-4 + eg_lvl_1-4
+        keep_indices.append(start + 16)  # output_level
+        keep_indices.extend(
+            range(start + 18, start + CONFIGS_PER_OPERATOR)
+        )  # coarse + fine + tune
+
+    # also keep global configs for algorithm + feedback == [134:136]
+    keep_indices.extend((134, 135))
+    return keep_indices
+
+
+KEEP_INDICES = calc_config_indices_to_keep()
+
 # Model definitions
+
+
+# TODO make this converter better
+class Audio2Spectrogram(nn.Module):
+    """Transforms a audio sample into a spectrogram Tensor"""
+
+    def __init__(self, n_fft=800, hop=200):
+        super().__init__()
+        self.spec = torchaudio.transforms.Spectrogram(n_fft=n_fft, hop_length=hop)
+        self.db = torchaudio.transforms.AmplitudeToDB(stype="power", top_db=None)
+
+    def forward(self, audio):
+        return (self.db(self.spec(audio)) + 40.0) / 40.0
+
 
 class OperatorHead(nn.Module):
     """
@@ -21,7 +59,7 @@ class OperatorHead(nn.Module):
         super().__init__()
         self.heads = nn.ModuleDict(
             {
-                # DATASET has the all ratio filter
+                # DATASET has the "all ratio" filter
                 # maybe later we can try to learn the osc_mode
                 # "osc_mode" : nn.Linear(n_features, 2),
                 # Envelope
@@ -45,7 +83,7 @@ class OperatorHead(nn.Module):
         return {name: head(x) for name, head in self.heads.items()}
 
 
-class Model(nn.Module):
+class PatchGenerator(nn.Module):
     """
     Uses convnextv2_tiny.fcmae for feature extraction
     and uses added linear 'head' layers to predict final DX7 configuration features
@@ -66,7 +104,9 @@ class Model(nn.Module):
             [OperatorHead(n_features) for i in range(N_OPERATORS)]
         )  # configuration predictions for each of the 6 operator modes
         self.algo_head = nn.Linear(n_features, N_ALGORITHMS)  # one of 32 algorithms
-        self.feedback_head = nn.Linear(n_features, N_FEEDBACK_MODES)  # one of 8 feedback modes
+        self.feedback_head = nn.Linear(
+            n_features, N_FEEDBACK_MODES
+        )  # one of 8 feedback modes
 
     def forward(self, x):
         # get convnext features
