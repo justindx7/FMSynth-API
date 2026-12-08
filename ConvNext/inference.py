@@ -6,7 +6,7 @@ from typing import NoReturn
 import torch
 import torchaudio
 
-from model import PatchGenerator, Audio2Spectrogram
+from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
 
 # Training constants
 
@@ -27,11 +27,26 @@ device = (
 
 # Inference functions
 
-
+# cite{https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt}
+# Note that there are actually 156 parameters listed here, one more than in 
+# a single voice dump. The OPERATOR ON/OFF parameter is not stored with the
+# voice, and is only transmitted or received while editing a voice. So it
+# only shows up in parameter change SYS-EX's.
 def convert_to_full_patch(pred_vector: list) -> list:
     """Add patch configurations that were not predicted by the model"""
-    # TODO: find suitable default values
-    return pred_vector
+    # while the total number of parameters is 156 we only return 155 because 
+    # we convert this to a dx7 sysex single voice dump later, and since OPERATOR ON/OFF is the last value anyways we just omit it
+    total_n_of_params:int = 145 # we also omit names
+    j:int = 0
+    output:list = [0] * total_n_of_params
+
+    for i in range(total_n_of_params):
+        if(j < len(KEEP_INDICES) and i == KEEP_INDICES[j]):
+            output[i] = pred_vector[j]
+            j+=1
+    
+    return output
+
 
 
 def perform_inference(model: PatchGenerator, converter: Audio2Spectrogram, audio: torch.Tensor) -> list:
@@ -82,7 +97,7 @@ def main():
     model = PatchGenerator().to(device)
 
     # Load model weights from .pt file
-    model.load_state_dict(torch.load("best_model.pt", weights_only=True))
+    model.load_state_dict(torch.load("../../trained_models/best_model.pt", weights_only=True, map_location=device))
 
     # Load the input audio sample
     audio = load_audio(sys.argv[1]).to(device)
@@ -95,7 +110,7 @@ def main():
     print("Output patch:")
     print(patch)
 
-    # TODO: Save patch vector to json or something more fitting
+    # TODO: Save patch vector as .sysex file (1 voice dump??)
 
 if __name__ == "__main__":
     main()
