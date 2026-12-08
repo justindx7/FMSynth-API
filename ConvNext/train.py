@@ -1,171 +1,185 @@
-from model import N_OPERATORS, Model
+"""PatchGenerator training loop"""
+
 import torch
-import torch.nn as nn
+from torch.nn import CrossEntropyLoss
+from torch.utils.data import DataLoader
 from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
-from torch.utils.data import DataLoader, random_split, TensorDataset
-import numpy as np
-import torchaudio
 
+from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
 
-device = torch.accelerator.current_accelerator().type if torch.accelerator.is_available() else "cpu" 
+# Training constants
 
 N_EPOCH = 100
-# amount of paralel processes
-N_WORKERS = 4
+BATCH_SIZE = 8
+N_WORKERS = BATCH_SIZE // 2  # amount of paralel processes
 
-FS = 16000
+SAMPLE_RATE = 16000  # 16kHz
 VALID_NOTES = (60,)
 VALID_VELOCITIES = (100,)
-NOTE_ON_LEN = FS
-NOTE_OFF_LEN = FS
+NOTE_ON_LEN = SAMPLE_RATE
+NOTE_OFF_LEN = SAMPLE_RATE
 SUBSAMPLE_RATIO = 0.1
 RANDOM_SEED = 1234
 
+# Setup torch accelerator device
+device = (
+    torch.accelerator.current_accelerator()
+    if torch.accelerator.is_available()
+    else torch.device("cpu")
+)
 
-# TODO make this better
-class Spectrogram(nn.Module):
-    def __init__(self, n_fft=800, hop=200):
-        super().__init__()
-        self.spec = torchaudio.transforms.Spectrogram(n_fft=800, hop_length=hop)
-        self.db = torchaudio.transforms.AmplitudeToDB(stype="power", top_db=None)
-
-    def forward(self, audio):
-        return (self.db(self.spec(audio)) + 40.0) / 40.0
-
-# TODO experiment with calculating the loss in diffrent ways
-def calculate_loss(pred, y):
-    loss_fn = nn.CrossEntropyLoss()
-    results = []
-    n_heads = len(pred)
-
-    for i in range(n_heads):
-        results.append(loss_fn(pred[i], y[:, i]))
-    return torch.stack(results).mean(), results
+# Utility function
 
 
-def calculate_accuracy(pred, y):
-    n_heads = len(pred)
-    results = []
-    for i in range(n_heads):
-        results.append(((pred[i].argmax(1)) == y[:, i]).float())
-    return torch.stack(results).mean(), results
+def remove_unused(patch_vector):
+    """Extract patch configurations that are predicted by the model"""
+    return patch_vector.long()[:, KEEP_INDICES]
 
 
-def evaluate(model, converter, dataloader):
-    model.eval()
+# Training functions
+
+
+# TODO experiment with calculating the loss in different ways
+def calc_mean_loss(pred, y, loss_fn):
+    """Returns the mean loss of each prediction"""
+    return torch.stack([loss_fn(p, y[:, i]) for i, p in enumerate(pred)]).mean()
+
+
+def calc_mean_accuracy(pred, y):
+    """Returns the mean accuracy of each prediction"""
+    return torch.stack(
+        [(p.argmax(dim=1) == y[:, i]).float() for i, p in enumerate(pred)]
+    ).mean()
+
+
+def evaluate(model, converter, dataloader, loss_fn):
+    """Evaluate the current model on the validation set"""
     total_loss = 0.0
     total_accuracy = 0.0
     dataset_size = len(dataloader.dataset)
 
+    model.eval()
     with torch.no_grad():
         for data in dataloader:
-            x_batch = converter.forward(data['audio'].to(device))
-            y_batch = remove_unused(data['patch'].to(device))
-
+            # input and output conversion to model input/ouput format
+            x_batch = converter.forward(data["audio"].to(device))
+            y_batch = remove_unused(data["patch"].to(device))
+            # predict
             preds = model.forward(x_batch)
-            loss, _ = calculate_loss(preds, y_batch)
-            
-            total_loss += loss.item() * y_batch.size(0)
-            acc, _ = calculate_accuracy(preds, y_batch)
-            total_accuracy += acc.item() * y_batch.size(0)
+            # update total loss + accuracy
+            loss = calc_mean_loss(preds, y_batch, loss_fn)
+            total_loss += loss.item() * BATCH_SIZE
+            acc = calc_mean_accuracy(preds, y_batch)
+            total_accuracy += acc.item() * BATCH_SIZE
 
+        # final mean loss + accuracy
         average_loss = total_loss / dataset_size
         accuracy = total_accuracy / dataset_size
 
         return average_loss, accuracy
 
 
-
-def train_loop(model, converter, train_dataloader, test_dataloader, optimizer):
+def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, loss_fn):
     best_loss = float("inf")
+
     for epoch in range(N_EPOCH):
         epoch_loss = 0.0
         epoch_accuracy = 0.0
         dataset_size = len(train_dataloader.dataset)
+
+        # train for an epoch
         model.train()
-        for i, data in enumerate(train_dataloader):
+        for data in train_dataloader:
             # zero the parameter gradients
             optimizer.zero_grad()
-            x_batch = converter.forward(data['audio'].to(device))
-            y_batch = remove_unused(data['patch'].to(device))
+            # convert input samples to spectrograms
+            x_batch = converter.forward(data["audio"].to(device))
+            # only evaluate patch configurations that are predicted by the model
+            y_batch = remove_unused(data["patch"].to(device))
 
             # forward pass and computing prediction error
             preds = model.forward(x_batch)
-            loss, _ = calculate_loss(preds, y_batch)
+            loss = calc_mean_loss(preds, y_batch, loss_fn)
 
             # backpropagation
             loss.backward()
             optimizer.step()
-            
-            b_size = y_batch.size(0)
-            epoch_loss += loss.item() * b_size  
-            acc, _ = calculate_accuracy(preds, y_batch)
-            epoch_accuracy += acc.item() * b_size
-        
 
-        # evaluation of test set
-        validation_loss, validation_accuracy = evaluate(model,converter, test_dataloader)
+            epoch_loss += loss.item() * BATCH_SIZE
+            acc = calc_mean_accuracy(preds, y_batch)
+            epoch_accuracy += acc.item() * BATCH_SIZE
+
+        # evaluation of epoch
+        validation_loss, validation_accuracy = evaluate(
+            model, converter, val_dataloader, loss_fn
+        )
         if validation_loss < best_loss:
             best_loss = validation_loss
             torch.save(model.state_dict(), "best_model.pt")
 
-        print("Epoch: " + str(epoch) + ", " + "train loss: " + str(epoch_loss) + ", train accuracy: " + str(epoch_accuracy / dataset_size))
-        print("validation loss: " + str(validation_loss) + ", validation accuracy:" + str(validation_accuracy))
-        print("-----------------------------------------------------------")
+        # print evaluation informaion
+        print(
+            f"Epoch: {epoch}, train loss: {epoch_loss}, train accuracy: {epoch_accuracy / dataset_size}"
+        )
+        print(
+            f"validation loss: {validation_loss}, validation accuracy: {validation_accuracy}"
+        )
+        print("-" * 59)
 
-def calc_indicies_to_keep():
-    operator_size = 21
-    num_operators = 6
-    keep_indices = []
-    for op in range(num_operators):
-        start = op * operator_size 
-        keep_indices.extend(range(start, start+8))
-        keep_indices.append(start + 16)
-        keep_indices.extend(range(start + 18, start + 21))
-    keep_indices.extend(range(134, 136))
-    return keep_indices
 
-KEEP_INDICES = calc_indicies_to_keep()
+# Main training loop setup
 
-def remove_unused(patch_vector):
-    return patch_vector.long()[:, KEEP_INDICES]
 
 def main():
+
+    # Load dataset
     dataset = DXDataset(
-        FS,
+        SAMPLE_RATE,
         "./dataset/collection.bin",
         valid_notes=VALID_NOTES,
         valid_velocities=VALID_VELOCITIES,
         note_on_len=NOTE_ON_LEN,
         note_off_len=NOTE_OFF_LEN,
-        subsample_ratio = SUBSAMPLE_RATIO,
+        subsample_ratio=SUBSAMPLE_RATIO,
         # only patches that use only the ratio setting
         filter_function=all_ratio,
         # only single notes are produced
-        mode_probabilities=[1.0,0.0,0.0]
+        mode_probabilities=[1.0, 0.0, 0.0],
     )
-    
+
+    # Create training and validation split
     n_train_examples = int(len(dataset) * 0.7)
-    n_valid_examples = int(len(dataset) * 0.2)
-    n_test_examples = len(dataset) - n_train_examples - n_valid_examples
-    train_data, validation_data, test_data = torch.utils.data.random_split(
+    n_valid_examples = len(dataset) - n_train_examples
+    train_data, validation_data = torch.utils.data.random_split(
         dataset,
-        [n_train_examples, n_valid_examples, n_test_examples],
+        [n_train_examples, n_valid_examples],
         generator=torch.Generator().manual_seed(RANDOM_SEED),
     )
-    print(f"dataset: {len(dataset)} items | train {len(train_data)} valid {len(validation_data)} test {len(test_data)}")
+    print(
+        f"dataset: {len(dataset)} items | train {len(train_data)} valid {len(validation_data)}"
+    )
 
-    batch_size = 8
-    train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
-    validation_loader = DataLoader(validation_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
-    test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
-    
-    audio_to_spec = Spectrogram().to(device)
-    model = Model().to(device)
+    # Create training and validation data loaders
+    train_loader = DataLoader(
+        train_data, batch_size=BATCH_SIZE, shuffle=True, num_workers=N_WORKERS
+    )
+    validation_loader = DataLoader(
+        validation_data, batch_size=BATCH_SIZE, shuffle=True, num_workers=N_WORKERS
+    )
+
+    # Train the model with AdamW and CrossEntropyLoss
+    audio_to_spec = Audio2Spectrogram().to(device)
+    model = PatchGenerator().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-4)
-    # add the schedular like sound2synth
-    train_loop(model,audio_to_spec, train_loader, validation_loader, optimizer)
+    loss_function = CrossEntropyLoss()
+
+    # Start the training loop
+    # TODO: add the scheduler like sound2synth
+    train_loop(
+        model, audio_to_spec, train_loader, validation_loader, optimizer, loss_function
+    )
+
 
 if __name__ == "__main__":
     main()
