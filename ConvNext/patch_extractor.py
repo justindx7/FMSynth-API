@@ -42,10 +42,7 @@ def main():
 
     batch_size = 8
     train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
-    validation_loader = DataLoader(validation_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
-    test_loader = DataLoader(test_data, batch_size=batch_size, shuffle=True, num_workers=N_WORKERS)
-
-
+    
     maxes =  [
             99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc6
             3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
@@ -59,18 +56,20 @@ def main():
             3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
             99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, # osc1
             3, 3, 7, 3, 7, 99, 1, 31, 99, 14,
-            99, 99, 99, 99, 99, 99, 99, 99, # pitch eg rate & level 
+            99, 99, 99, 99, 99, 99, 99, 99, # pitch eg rate & level
             31, 7, 1, 99, 99, 99, 99, 1, 5, 7, 48, # algorithm etc
             126, 126, 126, 126, 126, 126, 126, 126, 126, 126, # name
             127 # operator on/off
     ]
+    print(f"{len(maxes) = }")
 
-    for i, data in enumerate(train_loader):
-        if i > 0: break
-        print(data['patch'][0])
-        print(data['name'][0])
-        print(len(data['patch'][0]))
-        print(len(maxes))
+    # print statistics of one data entry partly
+    print("random single data entry info:")
+    data = next(iter(train_loader))
+    print(data['patch'][0])
+    print(data['name'][0])
+    print(len(data['patch'][0]))
+
 
 
 
