@@ -2,7 +2,7 @@
 
 ## Installation
 
-Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) to be installed beforehand
+Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) to be installed beforehand.
 
 ```shell
 uv sync
@@ -13,8 +13,8 @@ uv sync
 ### Training the model
 
 ```shell
-uv run patch_extractor.py #extract patches
-uv run model.py #create and train the model
+uv run patch_extractor.py #extract patches for model training
+uv run train.py #create and train the model
 ```
 
 ### Model Inference and patch generation
