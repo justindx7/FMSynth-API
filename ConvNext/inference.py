@@ -41,6 +41,9 @@ def convert_to_full_patch(pred_vector: list) -> list:
     total_n_of_params:int = 145 # we also omit names
     j:int = 0
     output:list = [0] * total_n_of_params
+    output[126:134] = [99, 99, 99, 99, 50, 50, 50, 50]  # pitch EG: flat
+    output[136] = 1    # osc key sync
+    output[144] = 24   # transpose C3
 
     for i in range(total_n_of_params):
         if(j < len(KEEP_INDICES) and i == KEEP_INDICES[j]):
@@ -48,7 +51,6 @@ def convert_to_full_patch(pred_vector: list) -> list:
             j+=1
 
     return output
-
 
 
 def perform_inference(model: PatchGenerator, converter: Audio2Spectrogram, audio: torch.Tensor) -> list:
@@ -99,7 +101,7 @@ def main():
     model = PatchGenerator().to(device)
 
     # Load model weights from .pt file
-    model.load_state_dict(torch.load("trained_models/best_model.pt", weights_only=True, map_location=device))
+    model.load_state_dict(torch.load("best_model.pt", weights_only=True, map_location=device))
 
     # Load the input audio sample
     audio = load_audio(sys.argv[1]).to(device)
