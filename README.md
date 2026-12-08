@@ -1,8 +1,20 @@
+# DX7 Patch Generator using ConvNext
 
+This tool generates patches compatible with the Yamaha DX7 FM Synth (and therefore also Dexed) from audio input samples.
 
+This code is part of our submission for the final project of the Audio Processing and Indexing course. This course is part of the Master Computer Science at Leiden University.
 
-Dependencies:
-```
+## Installation
+
+### ConvNext
+
+See the [installation instructions](ConvNext/README.md) in the `ConvNext` folder.
+
+### VST
+
+#### Dependencies
+
+```shell
 sudo apt update
 sudo apt install libasound2-dev libjack-jackd2-dev \
     ladspa-sdk \
@@ -14,8 +26,9 @@ sudo apt install libasound2-dev libjack-jackd2-dev \
     libglu1-mesa-dev mesa-common-dev
 ```
 
-How to build VST:
-```
+#### Building the VST
+
+```shell
 cd VST/
 mkdir build
 cd build
