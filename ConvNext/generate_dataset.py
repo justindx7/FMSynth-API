@@ -5,6 +5,7 @@ from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_rati
 from torch.utils.data import DataLoader, Dataset
 import numpy as np
 import hashlib
+import torch
 
 from model import KEEP_INDICES
 
@@ -73,7 +74,6 @@ def main():
         filter_function=all_ratio,
         # only single notes are produced
         mode_probabilities=[1.0, 0.0, 0.0],
-        subsample_ratio=0.01,
     )
 
     patches = remove_duplicates(dataset)
@@ -88,6 +88,33 @@ def main():
     np.save(OUT_FOLDER / "patches.npy", patches)
     np.save(OUT_FOLDER / "split.npy", split)
 
+class DX7Dataset(Dataset):
+    def __init__(self, folder, split=None):
+        folder = Path(folder)
+
+        self.audio = np.load(folder / "audio.npy", mmap_mode="r")
+        self.patches = np.load(folder / "patches.npy")
+        self.splits = np.load(folder / "split.npy")
+
+        if split is not None:
+            self.indices = np.where(self.splits == split)[0]
+        else:
+            self.indices = np.where(self.splits != 3)[0]
+
+    def __len__(self):
+        return len(self.indices)
+
+    def __getitem__(self, idx):
+        actual_idx = self.indices[idx]
+
+        audio = torch.from_numpy(self.audio[actual_idx].copy())
+
+        patch = torch.from_numpy(self.patches[actual_idx].copy()).long()
+
+        return {
+            "audio": audio,
+            "patch": patch
+        }
 
 
 if __name__ == "__main__":
