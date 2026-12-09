@@ -3,6 +3,7 @@ from pathlib import Path
 from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 from torch.utils.data import DataLoader
+import numpy as np
 
 COLLECTION = "./dataset/collection.bin"
 OUT_FOLDER = Path("./dataset/rendered")
@@ -20,18 +21,20 @@ N_WORKERS = BATCH_SIZE // 2
 
 def render(dataset, audio):
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS)
+    peaks = np.empty(len(dataset), dtype=np.float32)
     i:int = 0
     for data in loader:
         # get batch_size amount of audio sampel buffers
         batch = data["audio"][:,0].numpy()
         audio[i : (i + len(batch))] = batch
+        # get the max abslute values from the audio buffer = peaks
+        peaks[i : (i + len(batch))] = np.abs(batch).max(axis=1)
         i += len(batch)
-
-
+    audio.flush()
+    return peaks
 
 def main():
     OUT_FOLDER.mkdir(parents=True, exist_ok=True)
-
     dataset = DXDataset(
         SAMPLE_RATE,
         COLLECTION,
@@ -44,6 +47,8 @@ def main():
         # only single notes are produced
         mode_probabilities=[1.0, 0.0, 0.0],
     )
+
+    
 
 
 if __name__ == "__main__":
