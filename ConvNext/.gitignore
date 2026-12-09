@@ -1,5 +1,7 @@
 # Project specific stuff
 best_model.pt
+*.sysex
+*.mp3
 *.wav
 
 # Byte-compiled / optimized / DLL files
