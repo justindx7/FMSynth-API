@@ -72,7 +72,7 @@ void randpatch(u8 patch[128]) {
 }
 
 
-void randpatch_bulk(char* filename) {
+void randpatch_bulk(char* filename, size_t n_patches) {
     FILE* outfile;
     _Sysex_t output;
 
@@ -109,6 +109,22 @@ void randpatch_bulk(char* filename) {
     fclose(outfile);
 }
 
+void randpatch_big_bin_file(const char* filename, const size_t n_patches) {
+    FILE* outfile;
+    if (!(outfile = fopen(filename, "w"))) {
+        fprintf(stderr, "Cannot write to output file\n");
+        return;
+    }
+
+    for (size_t i = 0; i < n_patches; i++) {
+        u8 patch[128];
+        randpatch(patch);
+        fwrite(patch, 128, 1, outfile);
+    }
+
+    fclose(outfile);
+}
+
 int main(int argc, const char** argv) {
     if (argc != 2) {
         printf("Usage: ./randompatch [number of random files]\n");
@@ -117,9 +133,11 @@ int main(int argc, const char** argv) {
 
     const size_t n = atoi(argv[1]);
 
-    for (size_t i = 0; i < n; i++) {
-        char filename[33]; // If you need more digits than this you're fucked
-        sprintf(filename, "random%lu.sysex", i);
-        randpatch_bulk(filename);
-    }
+    randpatch_big_bin_file("randpatches.bin", n);
+
+    // for (size_t i = 0; i < n; i++) {
+    //     char filename[33]; // If you need more digits than this you're fucked
+    //     sprintf(filename, "random%lu.sysex", i);
+    //     randpatch_bulk(filename);
+    // }
 }
