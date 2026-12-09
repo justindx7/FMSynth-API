@@ -107,7 +107,7 @@ class DX7Dataset(Dataset):
     def __getitem__(self, idx):
         actual_idx = self.indices[idx]
 
-        audio = torch.from_numpy(self.audio[actual_idx].copy())
+        audio = torch.from_numpy(self.audio[actual_idx].copy()).unsqueeze(0)
 
         patch = torch.from_numpy(self.patches[actual_idx].copy()).long()
 
