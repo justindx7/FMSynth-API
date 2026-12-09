@@ -1,6 +1,7 @@
 """DX7 Patch Generation using a trained PatchGenerator model"""
 
 import sys
+from os.path import isfile
 from typing import NoReturn
 
 import torch
@@ -100,11 +101,26 @@ def main():
     if len(sys.argv) < 2:
         print_usage_and_exit()
 
+    if not isfile(sys.argv[1]):
+        print(
+            f"'{sys.argv[1]}' is not a file",
+            file=sys.stderr,
+        )
+        print_usage_and_exit()
+
+    if not isfile("best_model.pt"):
+        print(
+            "'best_model.pt' model weights not found.\nGenerate this file using `uv run train.py`",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     # Load models onto the accelerator device
     audio_to_spec = Audio2Spectrogram().to(device)
     model = PatchGenerator().to(device)
 
     # Load model weights from .pt file
+
     model.load_state_dict(
         torch.load("best_model.pt", weights_only=True, map_location=device)
     )
