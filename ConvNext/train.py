@@ -45,19 +45,34 @@ def calc_mean_loss(pred, y, loss_fn):
     """Returns the mean loss of each prediction"""
     return torch.stack([loss_fn(p, y[:, i]) for i, p in enumerate(pred)]).mean()
 
+def print_accuracies(acc_arr):
+    """Prints the accuracy of each parameter"""
+    OPERATOR_PARAM_ORDER = [
+        "r1", "r2", "r3", "r4",
+        "l1", "l2", "l3", "l4",
+        "out", "crs", "fin", "tun",
+    ]
+    n = len(OPERATOR_PARAM_ORDER)
+    for op in range(6):
+        vals = acc_arr[op * n:(op + 1) * n]
+        parts = [f"{name} {v:.2f}" for name, v in zip(OPERATOR_PARAM_ORDER, vals)]
+        print(f"Op{op + 1}: " + " | ".join(parts))
+    print(f"Global: alg {acc_arr[-2]:.2f} | fb {acc_arr[-1]:.2f}")
 
-def calc_mean_accuracy(pred, y):
-    """Returns the mean accuracy of each prediction"""
-    return torch.stack(
-        [(p.argmax(dim=1) == y[:, i]).float() for i, p in enumerate(pred)]
-    ).mean()
-
+def calc_accuracy(pred, y):
+    """Returns the mean and per head accuracy of each prediction"""
+    n_heads = len(pred)
+    results = []
+    for i in range(n_heads):
+        results.append(((pred[i].argmax(1)) == y[:, i]).float())
+    return torch.stack(results).mean(), results
 
 def evaluate(model, converter, dataloader, loss_fn):
     """Evaluate the current model on the validation set"""
     total_loss = 0.0
     total_accuracy = 0.0
     dataset_size = len(dataloader.dataset)
+    head_correct = 0
 
     model.eval()
     with torch.no_grad():
@@ -70,14 +85,16 @@ def evaluate(model, converter, dataloader, loss_fn):
             # update total loss + accuracy
             loss = calc_mean_loss(preds, y_batch, loss_fn)
             total_loss += loss.item() * BATCH_SIZE
-            acc = calc_mean_accuracy(preds, y_batch)
-            total_accuracy += acc.item() * BATCH_SIZE
+            mean_acc, per_head = calc_accuracy(preds, y_batch)
+            total_accuracy += mean_acc.item() * BATCH_SIZE
+            head_correct = head_correct + torch.stack([h.sum() for h in per_head])
 
         # final mean loss + accuracy
         average_loss = total_loss / dataset_size
         accuracy = total_accuracy / dataset_size
+        head_acc = (head_correct / dataset_size).cpu().tolist()
 
-        return average_loss, accuracy
+        return average_loss, accuracy, head_acc
 
 
 def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, loss_fn):
@@ -107,11 +124,11 @@ def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, lo
             optimizer.step()
 
             epoch_loss += loss.item() * BATCH_SIZE
-            acc = calc_mean_accuracy(preds, y_batch)
+            acc, _ = calc_accuracy(preds, y_batch)
             epoch_accuracy += acc.item() * BATCH_SIZE
 
         # evaluation of epoch
-        validation_loss, validation_accuracy = evaluate(
+        validation_loss, validation_accuracy, head_acc = evaluate(
             model, converter, val_dataloader, loss_fn
         )
         if validation_loss < best_loss:
@@ -119,13 +136,11 @@ def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, lo
             torch.save(model.state_dict(), "best_model.pt")
 
         # print evaluation informaion
-        print(
-            f"Epoch: {epoch}, train loss: {epoch_loss}, train accuracy: {epoch_accuracy / dataset_size}"
-        )
-        print(
-            f"validation loss: {validation_loss}, validation accuracy: {validation_accuracy}"
-        )
-        print("-" * 59)
+        print(f"-----------------------EPOCH: {epoch}------------------------------------")
+        print("train loss: " + str(epoch_loss / dataset_size) + ", train accuracy: " + str(epoch_accuracy / dataset_size))
+        print("validation loss: " + str(validation_loss) + ", validation accuracy:" + str(validation_accuracy))
+        print_accuracies(head_acc)
+        print("-----------------------------------------------------------")
 
 
 # Main training loop setup
@@ -162,10 +177,10 @@ def main():
 
     # Create training and validation data loaders
     train_loader = DataLoader(
-        train_data, batch_size=BATCH_SIZE, shuffle=True, num_workers=N_WORKERS
+        train_data, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS
     )
     validation_loader = DataLoader(
-        validation_data, batch_size=BATCH_SIZE, shuffle=True, num_workers=N_WORKERS
+        validation_data, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS
     )
 
     # Train the model with AdamW and CrossEntropyLoss
