@@ -115,7 +115,7 @@ class DX7Dataset(Dataset):
         patch_idx = audio_idx // self.samples_per_patch
 
         audio = torch.from_numpy(self.audio[audio_idx].copy()).unsqueeze(0)
-        patch = torch.from_numpy(self.patches[audio_idx].copy()).long()
+        patch = torch.from_numpy(self.patches[patch_idx].copy()).long()
         return {
             "audio": audio,
             "patch": patch
