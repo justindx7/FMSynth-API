@@ -5,24 +5,11 @@
 /*
 DX7 SYSEX FORMAT
 https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt
-
-45 99  0  0
- 7 64 45 99
- 0  0  0  [000 00 00]
-
-2d 63 00 00
-07 40 2d 63
-00 00 00 00
-00 00 63 00
-00
-f043 0009 2000 5049
-
-24f7
-
 */
 
 typedef uint8_t u8;
 
+// Pack 21 oscilator parameters into 17 bytes
 void pack_oscillator(u8 oscillator[21], u8 bin[17]) {
     bin[ 0] = oscillator[ 0]; // EG rate 1 - 4
     bin[ 1] = oscillator[ 1];
@@ -53,6 +40,7 @@ void pack_oscillator(u8 oscillator[21], u8 bin[17]) {
     bin[16] = oscillator[19]; // Frequency fine
 }
 
+// Pack 145 parameters and 10 characters into 128 bytes
 void pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
     for (size_t i = 0; i < 6; i++) {
         // 6 oscillators of 21 values into 17 bytes
@@ -83,8 +71,10 @@ void pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
     }
 }
 
-void tensor_to_bulk_patches(uint8_t values[145], uint64_t nvalues, char name[11],
-                            char* filename) {
+// Convert an array of 145 1-byte parameters and a 10 character name into
+// a packed sysex file, filling it with 32 copies of the same patch
+// write the output to the file filename
+void tensor_to_bulk_patches(uint8_t values[145], char patchname[11], char* filename) {
 
     u8 output[4104]; // always the exact same file length
     // Magic numbers for the file header
@@ -96,7 +86,7 @@ void tensor_to_bulk_patches(uint8_t values[145], uint64_t nvalues, char name[11]
     output[5] = 0x00;
 
     for (size_t i = 0; i < 32; i++) {
-        pack_patch(values, name, &output[6 + 128*i]);
+        pack_patch(values, patchname, &output[6 + 128*i]);
     }
 
     u8 checksum = 0;
@@ -121,6 +111,7 @@ void tensor_to_bulk_patches(uint8_t values[145], uint64_t nvalues, char name[11]
 }
 
 
+// vvv this one's for testing don't use it vvv
 void read_patch() {
     const uint64_t required_nvalues = 145;
     const uint64_t out_values = 156;
@@ -195,11 +186,20 @@ void read_patch() {
         printf("Checksum does not match: 0x%x read\n", tail[0]);
         printf("                         0x%x calculated\n", checksum);
     }
-
-
 }
 
 int main() {
-    read_patch();
-    return 0;
+    u8 patch[145] = {99, 38, 46,  0, 99, 72, 72,  0, 39, 24,  0,  3,  3,  3,
+             0,  0, 53,  0,  1,  0, 14, 99, 39, 75, 71, 99, 71, 64,
+             0, 39,  0,  0,  3,  3,  2,  0,  2, 81,  0,  1,  0, 14,
+            99, 76, 87, 99, 99, 88, 78,  0, 39, 36,  0,  3,  3,  1,
+             0,  0, 99,  0,  1,  0, 14, 99, 39, 25, 91, 99, 71, 13,
+             0, 39, 39,  0,  3,  3,  0,  0,  0, 85,  0,  1,  0,  7,
+            61, 38, 25, 98, 99, 72, 10,  0,  3, 99,  0,  3,  3,  0,
+             0,  1, 77,  0,  1,  0,  7, 99, 76, 99, 91, 99, 88, 96,
+             0, 39,  0,  0,  0,  3,  0,  0,  0, 99,  0,  2,  0,  7,
+             0,  0,  1,  0, 50, 50, 50, 50, 14,  7,  1, 37,  0,  0,
+             0,  0,  0,  4, 12};
+
+    tensor_to_bulk_patches(patch, "pumbasoes ", "sysout.sysex");
 }

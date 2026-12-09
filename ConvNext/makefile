@@ -1,5 +1,5 @@
 all:
-	gcc -fPIC -shared -o libpatch.so libpatch.c
+	gcc -g -fPIC -shared -o libpatch.so libpatch.c
 
 clean:
 	rm libpatch.so
