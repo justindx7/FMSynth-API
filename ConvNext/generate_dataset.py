@@ -2,7 +2,7 @@ from pathlib import Path
 
 from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Dataset
 import numpy as np
 import hashlib
 
@@ -79,12 +79,16 @@ def main():
     patches = remove_duplicates(dataset)
     # array with what patch belongs in what split
     split = np.array([decide_split(p[KEEP_INDICES]) for p in patches], dtype=np.uint8)
-    
+
     audio, peaks = render(dataset)
-    print(audio)
-    print(len(dataset))
-    print(len(audio))
-    print(peaks)
+    split[(peaks <= SILENCE)] = 3 # 3 for patches we don't want to save in our dataset because they dont make any sound
+    
+    print(f'{int((split == 3).sum())} silent dropped')
+    np.save(OUT_FOLDER / "audio.npy", audio)
+    np.save(OUT_FOLDER / "patches.npy", patches)
+    np.save(OUT_FOLDER / "split.npy", split)
+
+
 
 if __name__ == "__main__":
     main()
