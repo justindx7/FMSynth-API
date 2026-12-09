@@ -3,14 +3,29 @@
 #include "stdlib.h"
 
 /*
-DX7 SYSEX FORMAT
-https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt
-*/
+ * Functions to take a list of 145 DX7 parameters and write them as a DX7 SYSEX file
+ * tensor_to_bulk_patches is intended to be called from python
+ *
+ * Contains a looooot of magic numbers because of how files like this work
+ *
+ * Written by [TODO credits n such]
+ *
+ * DX7 SYSEX FORMAT
+ * https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt
+ *
+ */
 
 typedef uint8_t u8;
 
+typedef struct __attribute__((packed)) {
+    u8 header[6];
+    u8 patches[128*32];
+    u8 checksum;
+    u8 tail;
+} _Sysex_t;
+
 // Pack 21 oscilator parameters into 17 bytes
-void pack_oscillator(u8 oscillator[21], u8 bin[17]) {
+void _pack_oscillator(u8 oscillator[21], u8 bin[17]) {
     bin[ 0] = oscillator[ 0]; // EG rate 1 - 4
     bin[ 1] = oscillator[ 1];
     bin[ 2] = oscillator[ 2];
@@ -41,11 +56,13 @@ void pack_oscillator(u8 oscillator[21], u8 bin[17]) {
 }
 
 // Pack 145 parameters and 10 characters into 128 bytes
-void pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
+void _pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
+
+    // 6 oscillators of 21 values into 17 bytes
     for (size_t i = 0; i < 6; i++) {
-        // 6 oscillators of 21 values into 17 bytes
-        pack_oscillator(&patch[i*21], &bin[i*17]);
+        _pack_oscillator(&patch[i*21], &bin[i*17]);
     }
+
     bin[102] = patch[126]; // Pitch EG Rate 1-4
     bin[103] = patch[127];
     bin[104] = patch[128];
@@ -76,118 +93,44 @@ void pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
 // write the output to the file filename
 void tensor_to_bulk_patches(uint8_t values[145], char patchname[11], char* filename) {
 
-    u8 output[4104]; // always the exact same file length
-    // Magic numbers for the file header
-    output[0] = 0xf0;
-    output[1] = 0x43;
-    output[2] = 0x00;
-    output[3] = 0x09;
-    output[4] = 0x20;
-    output[5] = 0x00;
+    FILE* outfile;
+    _Sysex_t output;
 
-    for (size_t i = 0; i < 32; i++) {
-        pack_patch(values, patchname, &output[6 + 128*i]);
-    }
-
-    u8 checksum = 0;
-    for (size_t i = 0; i < 4096; i++) {
-        checksum += output[6 + i];
-    }
-    checksum &= 0b01111111;
-    checksum += 0b10000000;
-    checksum = ~checksum;
-    checksum += 1;
-
-    output[4102] = checksum;
-    output[4103] = 0xf7; // Magic value
-
-    FILE* outfile = fopen(filename, "w");
-    if (!outfile) {
+    if (!(outfile = fopen(filename, "w"))) {
         fprintf(stderr, "Cannot write to output file\n");
         return;
     }
-    fwrite(output, 4104, 1, outfile);
+
+    // Magic numbers for the file header
+    output.header[0] = 0xf0;
+    output.header[1] = 0x43;
+    output.header[2] = 0x00;
+    output.header[3] = 0x09;
+    output.header[4] = 0x20;
+    output.header[5] = 0x00;
+
+    // Fill the output
+    for (size_t i = 0; i < 32; i++) {
+        _pack_patch(values, patchname, &output.patches[i*128]);
+    }
+
+    // Create the checksum
+    // Had some problems with this so ended up taking the loop from Dexed
+    // so at least it'll be guaranteed correct there
+    output.checksum = 0;
+    for (size_t i = 0; i < 4096; i++) {
+        output.checksum -= output.patches[i];
+    }
+    output.checksum &= 0b01111111;
+
+    output.tail = 0xf7; // Magic value
+
+    fwrite(&output, sizeof(_Sysex_t), 1, outfile);
     fclose(outfile);
 }
 
 
-// vvv this one's for testing don't use it vvv
-void read_patch() {
-    const uint64_t required_nvalues = 145;
-    const uint64_t out_values = 156;
-    // char* filename = "Dexed_01.syx";
-    char* filename = "custombank.syx";
-
-    u8* batch = malloc(4104);
-    FILE* file = fopen(filename, "r");
-    fread(batch, 4104, 1, file);
-    fclose(file);
-
-
-    // headers and tail[1] are always the same
-    u8 header[6];
-    u8 patches[128][32];
-    u8 tail[2];
-    u8 patchbin[128];
-
-    for (size_t i = 0; i < 6; i++) {
-        header[i] = batch[i];
-    }
-    for (size_t j = 0; j < 32; j++) {
-        for (size_t i = 0; i < 128; i++) {
-            patches[i][j] = batch[j*128 + i + 6];
-        }
-    }
-    tail[0] = batch[4102];
-    tail[1] = batch[4103];
-    free(batch);
-
-    for (size_t i = 0; i < 6; i++) {
-        for (size_t k = 0; k < 17; k++) {
-            u8 p = patches[i*6+k][0];
-            if (p < 10) {
-                printf("0");
-            }
-            printf("%u ", p);
-        }
-        printf("\n");
-    }
-
-    for (size_t i = 102; i < 118; i++) {
-        u8 p = patches[i][0];
-        if (p < 0x10) {
-            printf("0");
-        }
-        printf("%x  ", p);
-    }
-    printf("\n");
-
-    printf("[");
-    for (size_t i = 118; i < 128; i++) {
-        printf("%c", patches[i][0]);
-    }
-    printf("]\n");
-
-    u8 checksum = 0;
-    for (size_t j = 0; j < 32; j++) {
-        for (size_t i = 0; i < 128; i++) {
-            checksum += patches[i][j];
-        }
-    }
-    checksum &= 0b01111111;
-    checksum += 0b10000000;
-    checksum = ~checksum;
-    checksum += 1;
-
-    if (checksum == tail[0]) {
-        printf("Checksum matches\n");
-    }
-    else {
-        printf("Checksum does not match: 0x%x read\n", tail[0]);
-        printf("                         0x%x calculated\n", checksum);
-    }
-}
-
+// vvv For testing, doesn't get run as part of the library
 int main() {
     u8 patch[145] = {99, 38, 46,  0, 99, 72, 72,  0, 39, 24,  0,  3,  3,  3,
              0,  0, 53,  0,  1,  0, 14, 99, 39, 75, 71, 99, 71, 64,
