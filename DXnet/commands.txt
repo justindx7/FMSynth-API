@@ -1,2 +1,0 @@
-python3 train.py --dataset dataset/patches_a2_a5.bin
-python3 wave_to_patch_file.py --wav input.wav --out out.sysex --model model/DXnet.pt
