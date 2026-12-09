@@ -81,7 +81,7 @@ void _pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
     bin[116] = (0b11 & patch[143]) << 5;
     bin[116] += (0b1111 & patch[142]) << 1;
     bin[116] += 0b1 & patch[141];
-    bin[117] = patch[114]; // Transpose
+    bin[117] = patch[144]; // Transpose
 
     for (size_t i = 0; i < 10; i++) {
         bin[118 + i] = name[i];
