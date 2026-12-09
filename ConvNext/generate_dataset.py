@@ -6,6 +6,8 @@ from torch.utils.data import DataLoader
 import numpy as np
 import hashlib
 
+from model import KEEP_INDICES
+
 COLLECTION = "./dataset/collection.bin"
 OUT_FOLDER = Path("./dataset/rendered")
 
@@ -20,6 +22,8 @@ AUDIO_LEN = NOTE_ON_LEN + NOTE_OFF_LEN
 BATCH_SIZE = 8
 N_WORKERS = BATCH_SIZE // 2
 
+SILENCE = 1e-3
+
 def decide_split(patch):
     # decide split by hasing the vector of parameter values and then using the generated number as a value to decide in what split the patch goes
     output =  hashlib.sha256(patch.tobytes()).digest()[0] / 256
@@ -30,9 +34,9 @@ def decide_split(patch):
     else:
         return 2
 
-
-def render(dataset, audio):
+def render(dataset):
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS)
+    audio = np.empty((len(dataset), AUDIO_LEN), dtype=np.float32)
     peaks = np.empty(len(dataset), dtype=np.float32)
     i:int = 0
     for data in loader:
@@ -42,8 +46,19 @@ def render(dataset, audio):
         # get the max abslute values from the audio buffer = peaks
         peaks[i : (i + len(batch))] = np.abs(batch).max(axis=1)
         i += len(batch)
-    audio.flush()
-    return peaks
+    return audio, peaks
+
+def remove_duplicates(dataset):
+    unpacked = np.stack([np.array(dataset.unpack_packed_patch(p)[:145], dtype=np.uint8) for p in dataset.patches])
+    # all indexes with unique patches for the parameters we are prediciting
+    _, keep = np.unique(unpacked[:,KEEP_INDICES], axis=0, return_index=True)
+    indexes_to_keep  = np.sort(keep)
+    # also change the dataset patches so we don't render the audio clips anymore
+    dataset.patches = dataset.patches[indexes_to_keep]
+    return unpacked[keep]
+
+
+
 
 def main():
     OUT_FOLDER.mkdir(parents=True, exist_ok=True)
@@ -58,10 +73,18 @@ def main():
         filter_function=all_ratio,
         # only single notes are produced
         mode_probabilities=[1.0, 0.0, 0.0],
+        subsample_ratio=0.01,
     )
 
+    patches = remove_duplicates(dataset)
+    # array with what patch belongs in what split
+    split = np.array([decide_split(p[KEEP_INDICES]) for p in patches], dtype=np.uint8)
     
-
+    audio, peaks = render(dataset)
+    print(audio)
+    print(len(dataset))
+    print(len(audio))
+    print(peaks)
 
 if __name__ == "__main__":
     main()
