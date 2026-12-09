@@ -2,9 +2,10 @@ from pathlib import Path
 
 from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Dataset
 import numpy as np
 import hashlib
+import torch
 
 from model import KEEP_INDICES
 
@@ -73,18 +74,48 @@ def main():
         filter_function=all_ratio,
         # only single notes are produced
         mode_probabilities=[1.0, 0.0, 0.0],
-        subsample_ratio=0.01,
     )
 
     patches = remove_duplicates(dataset)
     # array with what patch belongs in what split
     split = np.array([decide_split(p[KEEP_INDICES]) for p in patches], dtype=np.uint8)
-    
+
     audio, peaks = render(dataset)
-    print(audio)
-    print(len(dataset))
-    print(len(audio))
-    print(peaks)
+    split[(peaks <= SILENCE)] = 3 # 3 for patches we don't want to save in our dataset because they dont make any sound
+    
+    print(f'{int((split == 3).sum())} silent dropped')
+    np.save(OUT_FOLDER / "audio.npy", audio)
+    np.save(OUT_FOLDER / "patches.npy", patches)
+    np.save(OUT_FOLDER / "split.npy", split)
+
+class DX7Dataset(Dataset):
+    def __init__(self, folder, split=None):
+        folder = Path(folder)
+
+        self.audio = np.load(folder / "audio.npy", mmap_mode="r")
+        self.patches = np.load(folder / "patches.npy")
+        self.splits = np.load(folder / "split.npy")
+
+        if split is not None:
+            self.indices = np.where(self.splits == split)[0]
+        else:
+            self.indices = np.where(self.splits != 3)[0]
+
+    def __len__(self):
+        return len(self.indices)
+
+    def __getitem__(self, idx):
+        actual_idx = self.indices[idx]
+
+        audio = torch.from_numpy(self.audio[actual_idx].copy()).unsqueeze(0)
+
+        patch = torch.from_numpy(self.patches[actual_idx].copy()).long()
+
+        return {
+            "audio": audio,
+            "patch": patch
+        }
+
 
 if __name__ == "__main__":
     main()
