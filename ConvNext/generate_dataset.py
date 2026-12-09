@@ -4,6 +4,7 @@ from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 from torch.utils.data import DataLoader
 import numpy as np
+import hashlib
 
 COLLECTION = "./dataset/collection.bin"
 OUT_FOLDER = Path("./dataset/rendered")
@@ -18,6 +19,17 @@ AUDIO_LEN = NOTE_ON_LEN + NOTE_OFF_LEN
 
 BATCH_SIZE = 8
 N_WORKERS = BATCH_SIZE // 2
+
+def decide_split(patch):
+    # decide split by hasing the vector of parameter values and then using the generated number as a value to decide in what split the patch goes
+    output =  hashlib.sha256(patch.tobytes()).digest()[0] / 256
+    if (output < 0.8):
+        return 0
+    elif (output < 0.9):
+        return 1
+    else:
+        return 2
+
 
 def render(dataset, audio):
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS)
