@@ -13,7 +13,7 @@ COLLECTION = "./dataset/collection.bin"
 OUT_FOLDER = Path("./dataset/rendered")
 
 SAMPLE_RATE = 16000  # 16kHz
-VALID_NOTES = (60,)
+VALID_NOTES = (36, 48, 60, 72, 84)
 VALID_VELOCITIES = (100,)
 
 NOTE_ON_LEN = SAMPLE_RATE
@@ -56,10 +56,7 @@ def remove_duplicates(dataset):
     indexes_to_keep  = np.sort(keep)
     # also change the dataset patches so we don't render the audio clips anymore
     dataset.patches = dataset.patches[indexes_to_keep]
-    return unpacked[keep]
-
-
-
+    return unpacked[indexes_to_keep]
 
 def main():
     OUT_FOLDER.mkdir(parents=True, exist_ok=True)
@@ -81,7 +78,8 @@ def main():
     split = np.array([decide_split(p[KEEP_INDICES]) for p in patches], dtype=np.uint8)
 
     audio, peaks = render(dataset)
-    split[(peaks <= SILENCE)] = 3 # 3 for patches we don't want to save in our dataset because they dont make any sound
+    quietest_note = peaks.reshape(-1, len(VALID_NOTES)).min(axis=1)
+    split[(quietest_note <= SILENCE)] = 3 # 3 for patches we don't want to save in our dataset because they dont make any sound
     
     print(f'{int((split == 3).sum())} silent dropped')
     np.save(OUT_FOLDER / "audio.npy", audio)
@@ -96,26 +94,32 @@ class DX7Dataset(Dataset):
         self.patches = np.load(folder / "patches.npy")
         self.splits = np.load(folder / "split.npy")
 
-        if split is not None:
-            self.indices = np.where(self.splits == split)[0]
-        else:
-            self.indices = np.where(self.splits != 3)[0]
+        self.samples_per_patch = len(self.audio) // len(self.patches)
+
+        patch_indices = (
+            np.where(self.splits == split)[0]
+            if split is not None
+            else np.where(self.splits != 3)[0]
+        )
+
+        self.indices = (
+            patch_indices[:, None] * self.samples_per_patch
+            + np.arange(self.samples_per_patch)
+        ).flatten()
 
     def __len__(self):
         return len(self.indices)
 
     def __getitem__(self, idx):
-        actual_idx = self.indices[idx]
+        audio_idx = self.indices[idx]
+        patch_idx = audio_idx // self.samples_per_patch
 
-        audio = torch.from_numpy(self.audio[actual_idx].copy()).unsqueeze(0)
-
-        patch = torch.from_numpy(self.patches[actual_idx].copy()).long()
-
+        audio = torch.from_numpy(self.audio[audio_idx].copy()).unsqueeze(0)
+        patch = torch.from_numpy(self.patches[audio_idx].copy()).long()
         return {
             "audio": audio,
             "patch": patch
         }
-
 
 if __name__ == "__main__":
     main()
