@@ -38,20 +38,11 @@ void _pack_oscillator(u8 oscillator[21], u8 bin[17]) {
     bin[ 9] = oscillator[ 9]; // Left depth
     bin[10] = oscillator[10]; // Right depth
 
-    bin[11] = (0b11 & oscillator[11]) << 2; // Left curve
-    bin[11] += 0b11 & oscillator[12];       // Right curve
-
-    bin[12] = (0b1111 & oscillator[20]) << 3; // Detune
-    bin[12] += 0b111 & oscillator[13];        // Rate scaling
-
-    bin[13] = (0b111 * oscillator[15]) << 2; // Key velocity
-    bin[13] += 0b11 & oscillator[14];        // Amp mod sens
-
+    bin[11] = ((0b11 & oscillator[11]) << 2) | (0b11 & oscillator[12]); // Left curve & right curve
+    bin[12] = ((0b1111 & oscillator[20]) << 3) | (0b111 & oscillator[13]); // Detune & Rate scaling
+    bin[13] = ((0x7 & oscillator[15]) << 2) | (0x3 & oscillator[14]); // Key velocity & amp mod sens
     bin[14] = oscillator[16]; // Output level
-
-    bin[15] = (0b11111 & oscillator[18]) << 1; // Frequency coarse
-    bin[15] = 0b1 & oscillator[17]; // Oscillator mode
-
+    bin[15] = ((0x1f & oscillator[18]) << 1) | (0x1 & oscillator[17]); // Frequency coarse & oscillator mode
     bin[16] = oscillator[19]; // Frequency fine
 }
 
@@ -71,16 +62,13 @@ void _pack_patch(u8 patch[145], char name[11], u8 bin[128]) {
     bin[107] = patch[131];
     bin[108] = patch[132];
     bin[109] = patch[133];
-    bin[110] = 0b11111 & patch[135]; // Algorithm
-    bin[111] = (0b1 & patch[136]) << 3; // Oscillator sync
-    bin[111] += 0b111 & patch[135]; // Feedback
+    bin[110] = 0b11111 & patch[134]; // Algorithm
+    bin[111] = ((0b1 & patch[136]) << 3) | (0b111 & patch[135]); // Oscillator sync & feedback
     bin[112] = patch[137]; // LFO Speed
     bin[113] = patch[138]; // LFO Delay
     bin[114] = patch[139]; // LFO pitch mod depth
     bin[115] = patch[140]; // LFO amp mod depth
-    bin[116] = (0b11 & patch[143]) << 5;
-    bin[116] += (0b1111 & patch[142]) << 1;
-    bin[116] += 0b1 & patch[141];
+    bin[116] = ((0b111 & patch[143]) << 4) | ((0b111 & patch[142]) << 1) | (0b1 & patch[141]); // pitch mod & waveform & LFO sync
     bin[117] = patch[144]; // Transpose
 
     for (size_t i = 0; i < 10; i++) {
@@ -96,7 +84,7 @@ void tensor_to_bulk_patches(uint8_t values[145], char patchname[11], char* filen
     FILE* outfile;
     _Sysex_t output;
 
-    if (!(outfile = fopen(filename, "w"))) {
+    if (!(outfile = fopen(filename, "wb"))) {
         fprintf(stderr, "Cannot write to output file\n");
         return;
     }

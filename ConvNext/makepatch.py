@@ -35,7 +35,9 @@ def tensor_to_bulk_patches(
     c_patch = (ctypes.c_uint8 * patch_len)(*patch)
     # c_pame = ctypes.create_string_buffer(patchname.encode("utf-8"), size=11)
     c_name = ctypes.create_string_buffer(patchname.encode("utf-8"), size=11)
-    c_outfile = ctypes.create_string_buffer(outfile.encode("utf-8"), size=len(outfile))
+
+    outfile_bytes = outfile.encode("utf-8")
+    c_outfile = ctypes.create_string_buffer(outfile_bytes, size=len(outfile_bytes) + 1)
 
     # Call the C function, where all the actual work happens
     c_library.tensor_to_bulk_patches(c_patch, c_name, c_outfile)
