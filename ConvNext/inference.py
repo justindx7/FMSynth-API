@@ -29,6 +29,7 @@ device = (
 
 # Inference functions
 
+
 # cite{https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt}
 # Note that there are actually 156 parameters listed here, one more than in
 # a single voice dump. The OPERATOR ON/OFF parameter is not stored with the
@@ -37,28 +38,31 @@ device = (
 def convert_to_full_patch(pred_vector: list) -> list:
     """Add patch configurations that were not predicted by the model"""
     # while the total number of parameters is 156 we only return 155 because
-    # we convert this to a dx7 sysex single voice dump later, and since OPERATOR ON/OFF is the last value anyways we just omit it
-    total_n_of_params:int = 145 # we also omit names
-    j:int = 0
-    output:list = [0] * total_n_of_params
+    # we convert this to a dx7 sysex single voice dump later,
+    # and since OPERATOR ON/OFF is the last value anyways we just omit it
+    total_n_of_params: int = 145  # we also omit names
+    output: list = [0] * total_n_of_params
     output[126:134] = [99, 99, 99, 99, 50, 50, 50, 50]  # pitch EG: flat
-    output[136] = 1    # osc key sync
-    output[144] = 24   # transpose C3
+    output[136] = 1  # osc key sync
+    output[144] = 24  # transpose C3
 
+    j: int = 0
     for i in range(total_n_of_params):
-        if(j < len(KEEP_INDICES) and i == KEEP_INDICES[j]):
+        if j < len(KEEP_INDICES) and i == KEEP_INDICES[j]:
             output[i] = pred_vector[j]
-            j+=1
+            j += 1
 
     return output
 
 
-def perform_inference(model: PatchGenerator, converter: Audio2Spectrogram, audio: torch.Tensor) -> list:
+def perform_inference(
+    model: PatchGenerator, converter: Audio2Spectrogram, audio: torch.Tensor
+) -> list:
     """Evaluate the current model on the validation set"""
     model.eval()
     with torch.no_grad():
         # input conversion to spectrogram
-        x = converter.forward(audio.to(device)).unsqueeze(0) #make it batched
+        x = converter.forward(audio.to(device)).unsqueeze(0)  # make it batched
         # predict
         preds = model.forward(x)
         # convert to configuration classes
@@ -88,7 +92,7 @@ def load_audio(path: str) -> torch.Tensor:
             new_freq=SAMPLE_RATE,
         )
 
-    return audio.unsqueeze(0) # make the input batched
+    return audio.unsqueeze(0)  # make the input batched
 
 
 def main():
@@ -101,7 +105,9 @@ def main():
     model = PatchGenerator().to(device)
 
     # Load model weights from .pt file
-    model.load_state_dict(torch.load("best_model.pt", weights_only=True, map_location=device))
+    model.load_state_dict(
+        torch.load("best_model.pt", weights_only=True, map_location=device)
+    )
 
     # Load the input audio sample
     audio = load_audio(sys.argv[1]).to(device)
@@ -116,6 +122,7 @@ def main():
 
     # TODO: Save patch vector as .sysex file (1 voice dump??)
     tensor_to_bulk_patches(patch, "KEETJESOES", "outfile.sysex")
+
 
 if __name__ == "__main__":
     main()
