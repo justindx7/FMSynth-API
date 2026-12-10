@@ -1,5 +1,5 @@
 # Project specific stuff
-best_model.pt
+*.pt
 *.sysex
 *.mp3
 *.wav
