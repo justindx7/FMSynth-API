@@ -15,5 +15,5 @@ for model_file in ./*.pt; do
         inference_script="inference.py"
     fi
 
-    uv run "$inference_script" flute.wav "$model_file" "$patch_file"
+    uv run "$inference_script" $0 "$model_file" "$patch_file"
 done

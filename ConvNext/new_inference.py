@@ -114,9 +114,9 @@ def main():
         )
         print_usage_and_exit()
 
-    if not isfile("best_model.pt"):
+    if not isfile(sys.argv[2]):
         print(
-            "'best_model.pt' model weights not found.\nGenerate this file using `uv run train.py`",
+            f"'{sys.argv[2]}' model weights not found.\nGenerate this file using `uv run train.py`",
             file=sys.stderr,
         )
         sys.exit(1)
