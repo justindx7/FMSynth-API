@@ -1,6 +1,7 @@
 """DX7 Patch Generation using a trained PatchGenerator model"""
 
 import sys
+from sys import argv
 from os.path import isfile
 from typing import NoReturn
 
@@ -73,10 +74,13 @@ def perform_inference(
 
 
 # Main inference interface
-
-
 def print_usage_and_exit() -> NoReturn:
-    print("Usage:", sys.argv[0], "<path/to/c3_or_a2_sample.wav>", file=sys.stderr)
+    print(
+        "Usage:",
+        sys.argv[0],
+        "<path/to/c3_or_a2_sample.wav> <path/to/model.pt> <path/to/outfile.sysex>",
+        file=sys.stderr,
+    )
     sys.exit(1)
 
 
@@ -99,19 +103,19 @@ def load_audio(path: str) -> torch.Tensor:
 
 def main():
     # We expect a filepath as argument
-    if len(sys.argv) < 2:
+    if len(argv) != 4:
         print_usage_and_exit()
 
-    if not isfile(sys.argv[1]):
+    if not isfile(argv[1]):
         print(
-            f"'{sys.argv[1]}' is not a file",
+            f"'{argv[1]}' is not a file",
             file=sys.stderr,
         )
         print_usage_and_exit()
 
-    if not isfile("best_model.pt"):
+    if not isfile(argv[2]):
         print(
-            "'best_model.pt' model weights not found.\nGenerate this file using `uv run train.py`",
+            f"'{argv[2]}' model weights not found.\nGenerate this file using `uv run train.py`",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -122,9 +126,7 @@ def main():
 
     # Load model weights from .pt file
 
-    model.load_state_dict(
-        torch.load("best_model.pt", weights_only=True, map_location=device)
-    )
+    model.load_state_dict(torch.load(argv[2], weights_only=True, map_location=device))
 
     # Load the input audio sample
     audio = load_audio(sys.argv[1]).to(device)
@@ -138,7 +140,7 @@ def main():
     print(patch)
 
     # TODO: Save patch vector as .sysex file (1 voice dump??)
-    tensor_to_bulk_patches(patch, "KEETJESOES", "outfile.sysex")
+    tensor_to_bulk_patches(patch, "KEETJESOES", argv[3])
 
 
 if __name__ == "__main__":
