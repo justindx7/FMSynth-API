@@ -38,7 +38,7 @@ void _pack_oscillator(u8 oscillator[21], u8 bin[17]) {
     bin[ 9] = oscillator[ 9]; // Left depth
     bin[10] = oscillator[10]; // Right depth
 
-    bin[11] = ((0b11 & oscillator[11]) << 2) | (0b11 & oscillator[12]); // Left curve & right curve
+    bin[11] = ((oscillator[12] & 0b11) << 2) | (oscillator[11] & 0b11); // Left curve & right curve
     bin[12] = ((0b1111 & oscillator[20]) << 3) | (0b111 & oscillator[13]); // Detune & Rate scaling
     bin[13] = ((0x7 & oscillator[15]) << 2) | (0x3 & oscillator[14]); // Key velocity & amp mod sens
     bin[14] = oscillator[16]; // Output level
@@ -119,18 +119,18 @@ void tensor_to_bulk_patches(uint8_t values[145], char patchname[11], char* filen
 
 
 // vvv For testing, doesn't get run as part of the library
-int main() {
-    u8 patch[145] = {99, 38, 46,  0, 99, 72, 72,  0, 39, 24,  0,  3,  3,  3,
-             0,  0, 53,  0,  1,  0, 14, 99, 39, 75, 71, 99, 71, 64,
-             0, 39,  0,  0,  3,  3,  2,  0,  2, 81,  0,  1,  0, 14,
-            99, 76, 87, 99, 99, 88, 78,  0, 39, 36,  0,  3,  3,  1,
-             0,  0, 99,  0,  1,  0, 14, 99, 39, 25, 91, 99, 71, 13,
-             0, 39, 39,  0,  3,  3,  0,  0,  0, 85,  0,  1,  0,  7,
-            61, 38, 25, 98, 99, 72, 10,  0,  3, 99,  0,  3,  3,  0,
-             0,  1, 77,  0,  1,  0,  7, 99, 76, 99, 91, 99, 88, 96,
-             0, 39,  0,  0,  0,  3,  0,  0,  0, 99,  0,  2,  0,  7,
-             0,  0,  1,  0, 50, 50, 50, 50, 14,  7,  1, 37,  0,  0,
-             0,  0,  0,  4, 12};
+// int main() {
+//     u8 patch[145] = {99, 38, 46,  0, 99, 72, 72,  0, 39, 24,  0,  3,  3,  3,
+//              0,  0, 53,  0,  1,  0, 14, 99, 39, 75, 71, 99, 71, 64,
+//              0, 39,  0,  0,  3,  3,  2,  0,  2, 81,  0,  1,  0, 14,
+//             99, 76, 87, 99, 99, 88, 78,  0, 39, 36,  0,  3,  3,  1,
+//              0,  0, 99,  0,  1,  0, 14, 99, 39, 25, 91, 99, 71, 13,
+//              0, 39, 39,  0,  3,  3,  0,  0,  0, 85,  0,  1,  0,  7,
+//             61, 38, 25, 98, 99, 72, 10,  0,  3, 99,  0,  3,  3,  0,
+//              0,  1, 77,  0,  1,  0,  7, 99, 76, 99, 91, 99, 88, 96,
+//              0, 39,  0,  0,  0,  3,  0,  0,  0, 99,  0,  2,  0,  7,
+//              0,  0,  1,  0, 50, 50, 50, 50, 14,  7,  1, 37,  0,  0,
+//              0,  0,  0,  4, 12};
 
-    tensor_to_bulk_patches(patch, "pumbasoes ", "sysout.sysex");
-}
+//     tensor_to_bulk_patches(patch, "pumbasoes ", "sysout.sysex");
+// }
