@@ -7,7 +7,8 @@ from typing import NoReturn
 import torch
 import torchaudio
 
-from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
+# CHANGED THIS TO USE A OTHER MODEL ARCHITECTURE TEMPORARY
+from other_model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
 
 from makepatch import tensor_to_bulk_patches
 
