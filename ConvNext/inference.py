@@ -76,7 +76,12 @@ def perform_inference(
 
 
 def print_usage_and_exit() -> NoReturn:
-    print("Usage:", sys.argv[0], "<path/to/c3_or_a2_sample.wav>", file=sys.stderr)
+    print(
+        "Usage:",
+        sys.argv[0],
+        "<path/to/c3_or_a2_sample.wav> <path/to/model.pt> <path/to/outfile.sysex>",
+        file=sys.stderr,
+    )
     sys.exit(1)
 
 
@@ -99,7 +104,7 @@ def load_audio(path: str) -> torch.Tensor:
 
 def main():
     # We expect a filepath as argument
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 3:
         print_usage_and_exit()
 
     if not isfile(sys.argv[1]):
@@ -123,7 +128,7 @@ def main():
     # Load model weights from .pt file
 
     model.load_state_dict(
-        torch.load("best_model.pt", weights_only=True, map_location=device)
+        torch.load(sys.argv[2], weights_only=True, map_location=device)
     )
 
     # Load the input audio sample
@@ -138,7 +143,9 @@ def main():
     print(patch)
 
     # TODO: Save patch vector as .sysex file (1 voice dump??)
-    tensor_to_bulk_patches(patch, "KEETJESOES", "outfile.sysex")
+    tensor_to_bulk_patches(
+        patch, "KEETJESOES", sys.argv[3] if len(sys.argv) >= 4 else "outfile.sysex"
+    )
 
 
 if __name__ == "__main__":
