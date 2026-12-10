@@ -8,7 +8,7 @@ import torch
 import torchaudio
 
 # CHANGED THIS TO USE A OTHER MODEL ARCHITECTURE TEMPORARY
-from other_model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
+from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
 
 from makepatch import tensor_to_bulk_patches
 
