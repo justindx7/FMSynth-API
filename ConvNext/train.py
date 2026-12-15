@@ -28,6 +28,7 @@ device = (
     if torch.accelerator.is_available()
     else torch.device("cpu")
 )
+print("Using ", device)
 
 # Utility function
 
