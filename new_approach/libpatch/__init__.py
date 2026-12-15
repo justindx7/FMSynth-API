@@ -20,7 +20,7 @@ class PatchInterface():
         - Constructor with a path to a directory containing many DX7 sysex files,
         which are parsed upon initialization.
     
-        - randpatch(): returns a numpy array of 145 values that represent a
+        - randpatch(): returns numpy arrays of 128 and 145 values that represent a
         (plausible) random patch.
     
         - save_patch(patch, filename, patchname=None): saves a 145-value numpy array
@@ -67,7 +67,7 @@ class PatchInterface():
 
     def randpatch(self) -> tuple[np.ndarray, np.ndarray]:
         """
-        Returns a plausible patch for the DX7. Both the unpacked 145 byte and the packed 128 byte 
+        Returns a plausible patch for the DX7. Both the packed 128 byte and the unpacked 145 byte 
         representation are returned, respectively.
         """
         out_upatch = as_ctypes(np.zeros(self.NPARAMS, dtype=np.uint8))
