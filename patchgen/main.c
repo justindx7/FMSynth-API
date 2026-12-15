@@ -2,6 +2,7 @@
 #include <string.h>
 
 int main(const int argc, const char** argv) {
+
     if (argc != 2) {
         printf("Usage: ./test_checksum [path/to/directory]\n");
         return -1;
@@ -10,14 +11,13 @@ int main(const int argc, const char** argv) {
     strncpy(dirname, argv[1], 256);
     dirname[256] = 0;
 
-    const size_t nparams = sizeof(Unpacked_patch_t);
     size_t nfiles = 0;
 
     Sysex_t *sysexes = load_patches_dir(dirname, &nfiles);
     printf("Found %lu valid input files in directory.\n", nfiles);
 
-    double* means = calloc(nparams*32 , sizeof(double));
-    double* stds = calloc(nparams*32 , sizeof(double));
+    double* means = calloc(NSTATS , sizeof(double));
+    double* stds  = calloc(NSTATS, sizeof(double));
 
     calc_means_stds(sysexes, nfiles, means, stds);
 
@@ -26,9 +26,9 @@ int main(const int argc, const char** argv) {
     FILE* outfile = fopen("stats.txt", "w");
 
     double val = 0;
-    for (size_t i = 0; i < 32; i++) {
-        for (size_t j = 0; j < nparams; j++) {
-            val = means[nparams*i + j];
+    for (size_t i = 0; i < NALGOS; i++) {
+        for (size_t j = 0; j < NPARAMS; j++) {
+            val = means[NPARAMS*i + j];
             if (val > 10) {
                 fprintf(outfile, "%lf, ", val);
             }
@@ -38,8 +38,8 @@ int main(const int argc, const char** argv) {
         }
         fprintf(outfile, "\n");
 
-        for (size_t j = 0; j < nparams; j++) {
-            val = stds[nparams*i + j];
+        for (size_t j = 0; j < NPARAMS; j++) {
+            val = stds[NPARAMS*i + j];
             if (val > 10) {
                 fprintf(outfile, "%lf, ", val);
             }
@@ -52,11 +52,11 @@ int main(const int argc, const char** argv) {
 
     fclose(outfile);
 
-    // Sysex_t out = {};
-    // make_random_sysex(means, stds, &out);
-    // save_sysex(out, "test.sysex");
+    Sysex_t out = {};
+    make_random_sysex(means, stds, &out);
+    save_sysex(out, "test.sysex");
 
-    make_random_collection(40000*32, means, stds, "collection.bin");
+    // make_random_collection(40000*NPATCHES, means, stds, "collection.bin");
 
     free(means);
     free(stds);

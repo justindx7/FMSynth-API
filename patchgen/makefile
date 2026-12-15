@@ -1,18 +1,23 @@
 CC=gcc
-CFLAGS=-c -Wall -Wextra -Wpedantic -O3
+CFLAGS=-Wall -Wextra -Wpedantic
 LDFLAGS=-lm
-DEBUGFLAGS=-g
+DEBUGFLAGS=-g -Og
+LIBFLAGS=-fPIC -shared -O3
 SOURCES=main.c randomsysex.c sysex.c
 OBJECTS=$(SOURCES:.c=.o)
 EXECUTABLE=randomsysex
+LIBRARY=libpatch.so
 
 all: $(SOURCES) $(EXECUTABLE)
 
-$(EXECUTABLE): $(OBJECTS)
-	$(CC) $(OBJECTS) -o $@ $(LDFLAGS) $(DEBUGFLAGS)
+install: $(LIBRARY)
 
-.cpp.o:
-	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(DEBUGFLAGS)
+# Can't figure out how to do -o files with -fPIC
+$(LIBRARY): $(SOURCES)
+	$(CC) $(LIBFLAGS) $(LDFLAGS) $(CFLAGS)   -o $@ $(SOURCES)
+
+$(EXECUTABLE): $(OBJECTS)
+	$(CC) $(LDFLAGS) $(CFLAGS) $(DEBUGFLAGS) -o $@ $(OBJECTS)
 
 clean:
-	rm -rf *.o $(EXECUTABLE)
+	rm -rf *.o $(EXECUTABLE) $(LIBRARY)

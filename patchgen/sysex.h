@@ -1,3 +1,6 @@
+#ifndef SYSEX_H
+#define SYSEX_H
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <dirent.h>
@@ -12,15 +15,31 @@
  * DX7 SYSEX FORMAT
  * https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt
  *
- * !!! Manual is wrong for line 116 for the bit packing. Should be 3 bits for each LPMS and LFW
+ * !!! Manual is wrong for line 116 for the bit packing.
+ *  Should be 3 bits for each LPMS and LFW
  */
+
+#define NPARAMS 145             // Number of non-name parameters in a patch
+#define NALGOS 32               // Number of algorithms on the DX7
+#define NOSCILLATORS 6          // Number of oscillators in a patch
+#define NPATCHES 32             // Number of patches in one sysex file
+#define PARAM_MAX 99            // Maximum value of parameters on the DX7
+#define NNAME 10                // Number of characters in a patch name
+#define SYSEX_FILESIZE 4104     // Number of bytes in a DX7 sysex file
+#define PATCH_NBYTES 128        // Number of bytes in a (packed) patch
+#define NSTATS NALGOS*NPARAMS   // Number of stats collected to generate random patches
 
 typedef uint8_t u8;
 
-// Bit packing magic
-// DX7 sysex never uses the MSB, so that one is always 0
-// Bit fields are ordered LSB to MSB, at least on gcc/clang on x86_64
-// Can't use regular padding because we need to be able to init to 0
+// The format of a DX7 sysex file written, matching 1:1 with the bit fields.
+// Bitfields are not guaranteed to work on all platforms, but
+//  this code was tested on x86_64 and should work on ARM.
+// We chose to use bitfields because the alternative is using an array of u8's
+//  and manually indexing and bitmasking it, which proved prone to human error.
+// We want to be able to initialize a struct as 0 with = {}, so padding
+//  has to be explicit.
+
+// A single 17-byte oscillator as represented in a DX7 sysex file.
 typedef struct __attribute__((packed)) {
     u8 r1:7,  _0:1,  r2:7,  _1:1,  r3:7,  _2:1,  r4:7,  _3:1;
     u8 l1:7,  _4:1,  l2:7,  _5:1,  l3:7,  _6:1,  l4:7,  _7:1;
@@ -35,8 +54,9 @@ typedef struct __attribute__((packed)) {
     u8 ff:7,  _16:1;
 } _Packed_oscillator_t;
 
+// A single 128-byte patch as represented in a DX7 sysex file.
 typedef struct __attribute__((packed)) {
-    _Packed_oscillator_t osc[6];
+    _Packed_oscillator_t osc[NOSCILLATORS];
     u8 pr1:7,  _0:1,  pr2:7,  _1:1,  pr3:7, _2:1,  pr4:7, _3:1;
     u8 pl1:7,  _4:1,  pl2:7,  _5:1,  pl3:7, _6:1,  pl4:7, _7:1;
     u8 alg:5,  _8:2,  _9:1;
@@ -47,21 +67,23 @@ typedef struct __attribute__((packed)) {
     u8 lamd:7, _14:1;
     u8 lks:1,  lfw:3, lpms:3, _15:1;
     u8 transp:7, _16:1;
-    u8 name[10];
+    u8 name[NNAME];
 } Packed_patch_t;
 
-typedef struct {
+// A 4104-byte sysex file, as documented in the DX7 manual.
+typedef struct __attribute__((packed)) {
     u8 header0;
     u8 header1;
     u8 header2;
     u8 header3;
     u8 header4;
     u8 header5;
-    Packed_patch_t patches[32];
+    Packed_patch_t patches[NPATCHES];
     u8 checksum;
     u8 tail;
 } Sysex_t;
 
+// Like _Packed_oscillator_t, but each value gets its own byte.
 typedef struct __attribute__((packed)) {
     u8 r1, r2, r3, r4;
     u8 l1, l2, l3, l4;
@@ -80,8 +102,9 @@ typedef struct __attribute__((packed)) {
     u8 det;
 } _Unpacked_oscillator_t;
 
+// Like Packed_patch_t, but each value gets its own byte.
 typedef struct __attribute__((packed)) {
-    _Unpacked_oscillator_t osc[6];
+    _Unpacked_oscillator_t osc[NOSCILLATORS];
     u8 pr1, pr2, pr3, pr4;
     u8 pl1, pl2, pl3, pl4;
     u8 alg;
@@ -97,73 +120,97 @@ typedef struct __attribute__((packed)) {
     u8 transp;
 } Unpacked_patch_t;
 
+// Check if all structs are the correct amount of bytes
+// Because bitfields can be non-portable
+int structsize_check();
 
-// Returns the size of file "file" in bytes
+// Returns the size of file "file" in bytes.
 // Read offset in file will be reset to where it was before the function,
-// but will change during the function.
+//  but will change during the function.
 size_t fgetsize(FILE* file);
 
-// Return the amount of regular files in the directory
-// pointed to by dir.
+// Return the amount of regular files in the directory pointed to by dir.
 // The read offset of dir will be 0 after the function returns.
 size_t dirsize(DIR *dir);
 
-// Take a mean and std and generate two random numbers according to a
-// standard distribution defined by mean and std
-// using the Box-Muller transformation
-// Only returns one output from the B-M algorithm so technically not as performant as possible
+// Take a mean and std and generate two random numbers according to a standard
+//  distribution defined by mean and std using the Box-Muller transformation.
+// Only returns one output from the B-M algorithm so technically not as performant
+//  as possible.
 double box_muller(double mean, double std);
 
-// Returns 1 if at least 1 oscillator in the patch all null
-// Returns 0 otherwise
+// Returns 1 if at least 1 oscillator in the patch all null.
+// Returns 0 otherwise.
 int patch_is_null(const Packed_patch_t *patch);
 
-// Packs the bytes in in_patch into out_patch. If in_name is not NULL it will be used for the name fields
-// in out_patch. Otherwise the out_patch will contain name KeetjeSoes
-void pack_patch(const Unpacked_patch_t *const in_patch, const char in_name[10], Packed_patch_t *out_patch);
+// Packs the bytes in in_patch into out_patch. If in_name is not NULL it will be
+//  used for the name fields in out_patch.
+// Otherwise, the out_patch will contain name KeetjeSoes.
+void pack_patch(const Unpacked_patch_t *const in_patch, const char in_name[NNAME],
+                Packed_patch_t *out_patch);
 
-// Unpacks the patch in_patch into out_patch. If out_name is not NULL it will contain the name from in_patch.
-void unpack_patch(const Packed_patch_t *const in_patch, char out_name[10], Unpacked_patch_t *out_patch);
+// Unpacks the patch in_patch into out_patch. If out_name is not NULL it will
+//  contain the name from in_patch.
+void unpack_patch(const Packed_patch_t *const in_patch, char out_name[NNAME],
+                  Unpacked_patch_t *out_patch);
 
-// Calculate the checksum of the 4096 data bytes in sysex
+// Calculate the checksum of the 4096 data bytes in sysex.
 u8 calc_checksum(const Sysex_t *sysex);
 
 // Construct a sysex that contains 32 copies of in_patch, all named in_name.
-// If in_name is NULL, the patch will be named KeetjeSoes
-void make_sysex_1(const Unpacked_patch_t in_patch, const char in_name[10], Sysex_t *out_sysex);
+// If in_name is NULL, the patch will be named KeetjeSoes.
+void make_sysex_1(const Unpacked_patch_t in_patch, const char in_name[NNAME],
+                  Sysex_t *out_sysex);
 
 // Construct a sysex that contains the 32 patches in in_patches, with names in_name.
 // If a name in in_names is NULL, the patch will be named KeetjeSoes.
-void make_sysex_32(const Unpacked_patch_t in_patches[32], const char in_names[32][10], Sysex_t *out_sysex);
+void make_sysex_32(const Unpacked_patch_t in_patches[NPATCHES],
+                   const char in_names[NPATCHES][NNAME], Sysex_t *out_sysex);
 
-// Save sysex in_sysex to a file named filename
+// Save sysex in_sysex to a file named filename.
 void save_sysex(const Sysex_t in_sysex, const char* filename);
 
-// Returns -1 on failure, 0 otherwise
-// Reads a sysex file named "filename" and stores its contents in out_sysex
-// The file can either be a proper 4104-byte sysex file that is accepted by the DX7
-// Or just 4096 bytes containing 32 consecutive DX7 patches.
+// Returns -1 on failure, 0 otherwise.
+// Reads a sysex file named "filename" and stores its contents in out_sysex.
+// The file can either be a proper 4104-byte sysex file that is accepted by the DX7,
+//  or just 4096 bytes containing 32 consecutive DX7 patches.
 int read_sysex(const char* filename, Sysex_t *out_sysex);
 
-// Returns a pointer to an array of nsysexes Sysex_t structs
-// The structs will be filled with data from DX7 sysex files that exist in the directory dirname.
-// The array is malloc'd, the caller is respoinsible for freeing the array
-// Returns NULL on failure
+// Returns a pointer to an array of nsysexes Sysex_t structs.
+// The structs will be filled with data from DX7 sysex files that exist in the
+//  directory dirname.
+// The array is malloc'd, the caller is respoinsible for freeing the array.
+// Returns NULL on failure.
 Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes);
 
-// Calculate the means and standard deviations of "nsysexes" sysex structs in sysexes
-// Means and stds are calculated per parameter per algorithm
-// The pointers "means" and "stds" should point to arrays of (n_parameters * n_algorithms) doubles
-// The mean and std are calculated using an old but efficient method, results are only accurate to a couple (decimal) digits
-void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes, double *means, double *stds);
+// Calculate the means and standard deviations of "nsysexes" sysex structs in sysexes.
+// Means and stds are calculated per parameter per algorithm.
+// The pointers "means" and "stds" should point to arrays
+//  of (n_parameters * n_algorithms) doubles.
+// The mean and std are calculated using an old but efficient method,
+//  results are only accurate to a couple (decimal) digits.
+void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes,
+                     double means[NSTATS], double stds[NSTATS]);
+// Wrapper that calls load_patches_dir and calc_means_stds in succession,
+//  to be called from Python.
+void py_dir_to_stats(const char* dirname,
+                         double means[NSTATS], double stds[NSTATS]);
 
-// Fills out_patch with a random but plausible DX7 patch
-// Takes the desired algorithm, as well as arrays of means and stds as calculated by "calc_means_stds"
-void make_random_patch(const u8 algo, const double means[], const double stds[], Unpacked_patch_t* out_patch);
+// Fills out_patch with a random but plausible DX7 patch.
+// Takes the desired algorithm, as well as arrays of means and stds as
+//  calculated by "calc_means_stds".
+void make_random_patch(const u8 algo,
+                       const double means[NSTATS], const double stds[NSTATS],
+                       Unpacked_patch_t* out_patch);
+// Wrapper for make_random_patch that randomizes algo with rand() and returns
+//  an array instead of a Unpacked_patch_t.
+// Intended to be called from Python.
+void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
+                            u8 out_patch[NPARAMS]);
 
 // Fills out_sysex with 32 randomly generated patches, all with the default name.
-// Takes an array of means and an array of stds as calculated by "calc_means_stds"
-void make_random_sysex(const double means[], const double stds[], Sysex_t *out_sysex);
+// Takes an array of means and an array of stds as calculated by "calc_means_stds".
+void make_random_sysex(const double means[NSTATS], const double stds[NSTATS],
+                       Sysex_t *out_sysex);
 
-
-void make_random_collection(const size_t n_patches, const double *means, const double *stds, const char* filename);
+#endif
