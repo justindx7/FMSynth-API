@@ -14,8 +14,7 @@ from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES, N_OPERATORS
 N_EPOCH = 100
 # N_WORKERS = 4 # default for low vram hardware
 N_WORKERS = os.cpu_count() or 1 # amount of paralel processes
-# BATCH_SIZE = N_WORKERS * 2 # use for low vram hardware
-BATCH_SIZE = N_WORKERS * 4
+BATCH_SIZE = N_WORKERS # use for low vram hardware
 
 SAMPLE_RATE = 16000  # 16kHz
 VALID_NOTES = (60,)
