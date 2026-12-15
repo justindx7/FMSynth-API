@@ -6,13 +6,15 @@ from torch.utils.data import DataLoader
 from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 
-from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
+from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES, N_OPERATORS
 
 # Training constants
 
 N_EPOCH = 100
-BATCH_SIZE = 8
-N_WORKERS = BATCH_SIZE // 2  # amount of paralel processes
+# N_WORKERS = 4 # default for low vram hardware
+N_WORKERS = 8 # default for das6 
+# BATCH_SIZE = N_WORKERS * 2 # use for low vram hardware
+BATCH_SIZE = 64 # default for das6 
 
 SAMPLE_RATE = 16000  # 16kHz
 VALID_NOTES = (60,)
@@ -22,8 +24,24 @@ NOTE_OFF_LEN = SAMPLE_RATE
 SUBSAMPLE_RATIO = 0.1
 RANDOM_SEED = 1234
 
+OPERATOR_PARAM_ORDER = [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "l1",
+    "l2",
+    "l3",
+    "l4",
+    "out",
+    "crs",
+    "fin",
+    "tun",
+]
+N_PARAMS = len(OPERATOR_PARAM_ORDER)
+
 # Setup torch accelerator device
-device = (
+device: torch.device = (
     torch.accelerator.current_accelerator()
     if torch.accelerator.is_available()
     else torch.device("cpu")
@@ -46,100 +64,119 @@ def calc_mean_loss(pred, y, loss_fn):
     """Returns the mean loss of each prediction"""
     return torch.stack([loss_fn(p, y[:, i]) for i, p in enumerate(pred)]).mean()
 
+
 def print_accuracies(acc_arr):
     """Prints the accuracy of each parameter"""
-    OPERATOR_PARAM_ORDER = [
-        "r1", "r2", "r3", "r4",
-        "l1", "l2", "l3", "l4",
-        "out", "crs", "fin", "tun",
-    ]
-    n = len(OPERATOR_PARAM_ORDER)
-    for op in range(6):
-        vals = acc_arr[op * n:(op + 1) * n]
+    for op in range(N_OPERATORS):
+        vals = acc_arr[op * N_PARAMS : (op + 1) * N_PARAMS]
         parts = [f"{name} {v:.2f}" for name, v in zip(OPERATOR_PARAM_ORDER, vals)]
         print(f"Op{op + 1}: " + " | ".join(parts))
     print(f"Global: alg {acc_arr[-2]:.2f} | fb {acc_arr[-1]:.2f}")
 
-def calc_accuracy(pred, y):
-    """Returns the mean and per head accuracy of each prediction"""
-    n_heads = len(pred)
-    results = []
-    for i in range(n_heads):
-        results.append(((pred[i].argmax(1)) == y[:, i]).float())
-    return torch.stack(results).mean(), results
+
+def calc_accuracy_mean(pred, y):
+    """Returns the mean of each prediction"""
+    return (
+        torch.stack([(p.argmax(dim=1) == y[:, i]) for i, p in enumerate(pred)])
+        .float()
+        .mean()
+    )
+
+
+def calc_accuracy_sum(pred, y):
+    """Returns the per head accuracy of each prediction"""
+    return torch.stack([(p.argmax(dim=1) == y[:, i]) for i, p in enumerate(pred)]).sum(
+        dim=1
+    )
+
 
 def evaluate(model, converter, dataloader, loss_fn):
     """Evaluate the current model on the validation set"""
-    total_loss = 0.0
-    total_accuracy = 0.0
-    dataset_size = len(dataloader.dataset)
-    head_correct = 0
-
     model.eval()
-    with torch.no_grad():
+
+    total_loss = torch.zeros((), device=device)
+    total_correct = torch.zeros(len(KEEP_INDICES), device=device)
+    total_samples = 0
+
+    with torch.inference_mode():
         for data in dataloader:
+            batch_size = data["audio"].size(0)  # get real batch size
             # input and output conversion to model input/ouput format
-            x_batch = converter.forward(data["audio"].to(device))
-            y_batch = remove_unused(data["patch"].to(device))
+            x_batch = converter(data["audio"].to(device, non_blocking=True))
+            y_batch = remove_unused(data["patch"].to(device, non_blocking=True))
             # predict
-            preds = model.forward(x_batch)
-            # update total loss + accuracy
+            preds = model(x_batch)
+            # get loss and accuracy
             loss = calc_mean_loss(preds, y_batch, loss_fn)
-            total_loss += loss.item() * BATCH_SIZE
-            mean_acc, per_head = calc_accuracy(preds, y_batch)
-            total_accuracy += mean_acc.item() * BATCH_SIZE
-            head_correct = head_correct + torch.stack([h.sum() for h in per_head])
+            head_correct = calc_accuracy_sum(preds, y_batch)
+            # update total loss and accuracy
+            total_loss += loss.detach() * batch_size
+            total_correct += head_correct
+            total_samples += batch_size
 
-        # final mean loss + accuracy
-        average_loss = total_loss / dataset_size
-        accuracy = total_accuracy / dataset_size
-        head_acc = (head_correct / dataset_size).cpu().tolist()
+    # final mean loss + accuracy
+    average_loss = (total_loss / total_samples).item()
+    head_acc = (total_correct / total_samples).cpu().tolist()
+    accuracy = sum(head_acc) / len(head_acc)
 
-        return average_loss, accuracy, head_acc
+    return average_loss, accuracy, head_acc
 
 
 def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, loss_fn):
     best_loss = float("inf")
 
     for epoch in range(N_EPOCH):
-        epoch_loss = 0.0
-        epoch_accuracy = 0.0
-        dataset_size = len(train_dataloader.dataset)
+        model.train()
+
+        epoch_loss = torch.zeros((), device=device)
+        epoch_accuracy = torch.zeros((), device=device)
+        total_samples = 0
 
         # train for an epoch
-        model.train()
         for data in train_dataloader:
-            # zero the parameter gradients
-            optimizer.zero_grad()
-            # convert input samples to spectrograms
-            x_batch = converter.forward(data["audio"].to(device))
-            # only evaluate patch configurations that are predicted by the model
-            y_batch = remove_unused(data["patch"].to(device))
+            batch_size = data["audio"].size(0)  # get real batch size
 
-            # forward pass and computing prediction error
-            preds = model.forward(x_batch)
+            # input and output conversion to model input/ouput format
+            y_batch = remove_unused(data["patch"].to(device, non_blocking=True))
+            with torch.no_grad():  # Spectrogram conversion does not need gradients
+                x_batch = converter(data["audio"].to(device, non_blocking=True))
+
+            # zero the parameter gradients
+            optimizer.zero_grad(set_to_none=True)
+
+            # forward pass and loss calculation with autocasting
+            # with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+            preds = model(x_batch)
             loss = calc_mean_loss(preds, y_batch, loss_fn)
 
             # backpropagation
             loss.backward()
             optimizer.step()
 
-            epoch_loss += loss.item() * BATCH_SIZE
-            acc, _ = calc_accuracy(preds, y_batch)
-            epoch_accuracy += acc.item() * BATCH_SIZE
+            # accuracy calculation
+            acc = calc_accuracy_mean(preds, y_batch)
+            # accumulated epoch loss and accuracy update
+            epoch_loss += loss.detach() * batch_size
+            epoch_accuracy += acc.detach() * batch_size
+            total_samples += batch_size
 
         # evaluation of epoch
+        train_loss = (epoch_loss / total_samples).item()
+        train_accuracy = (epoch_accuracy / total_samples).item()
+
         validation_loss, validation_accuracy, head_acc = evaluate(
             model, converter, val_dataloader, loss_fn
         )
+
         if validation_loss < best_loss:
             best_loss = validation_loss
             torch.save(model.state_dict(), "best_model.pt")
 
-        # print evaluation informaion
-        print(f"-----------------------EPOCH: {epoch}------------------------------------")
-        print("train loss: " + str(epoch_loss / dataset_size) + ", train accuracy: " + str(epoch_accuracy / dataset_size))
-        print("validation loss: " + str(validation_loss) + ", validation accuracy:" + str(validation_accuracy))
+        print(f"-----------------------EPOCH: {epoch}-----------------------")
+        print(f"train loss: {train_loss}, train accuracy: {train_accuracy}")
+        print(
+            f"validation loss: {validation_loss}, validation accuracy: {validation_accuracy}"
+        )
         print_accuracies(head_acc)
         print("-----------------------------------------------------------")
 
@@ -178,10 +215,23 @@ def main():
 
     # Create training and validation data loaders
     train_loader = DataLoader(
-        train_data, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS
+        train_data,
+        batch_size=BATCH_SIZE,
+        shuffle=True,
+        num_workers=N_WORKERS,
+        pin_memory=(device.type == "cuda"),
+        persistent_workers=(N_WORKERS > 0),
+        prefetch_factor=2 if N_WORKERS > 0 else None,
     )
+
     validation_loader = DataLoader(
-        validation_data, batch_size=BATCH_SIZE, shuffle=False, num_workers=N_WORKERS
+        validation_data,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=N_WORKERS,
+        pin_memory=(device.type == "cuda"),
+        persistent_workers=(N_WORKERS > 0),
+        prefetch_factor=2 if N_WORKERS > 0 else None,
     )
 
     # Train the model with AdamW and CrossEntropyLoss

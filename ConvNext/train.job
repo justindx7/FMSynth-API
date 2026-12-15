@@ -9,5 +9,6 @@ module load cuda13.4/toolkit
 
 source /var/scratch/svhoijte/FMSynth-API/ConvNext/venv3.12/bin/activate
 echo "starting"
-python3 train.py
+time python3 -u train.py
+echo "Elapsed time: ${SECONDS} seconds"
 deactivate
