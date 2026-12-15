@@ -28,7 +28,7 @@ size_t dirsize(DIR *dir) {
 
 // Take a mean and std and generate two random numbers according to a standard
 //  distribution defined by mean and std using the Box-Muller transformation.
-// Only returns one output from the B-M algorithm so technically not as performant
+// Only returns one output from the B-M algorithm so technically not as fast
 //  as possible.
 double box_muller(double mean, double std) {
     double u1 = (double)rand() / RAND_MAX;
@@ -61,7 +61,9 @@ int patch_is_null(const Packed_patch_t *patch) {
 // Packs the bytes in in_patch into out_patch. If in_name is not NULL it will be
 //  used for the name fields in out_patch.
 // Otherwise, the out_patch will contain name KeetjeSoes.
-void pack_patch(const Unpacked_patch_t *const in_patch, const char in_name[10], Packed_patch_t *out_patch) {
+void pack_patch(const Unpacked_patch_t *const in_patch, const char in_name[10],
+                Packed_patch_t *out_patch)
+{
     for (size_t i = 0; i < NOSCILLATORS; i++) {
         // Read 6 oscillators
         const _Unpacked_oscillator_t *in = &in_patch->osc[i];
@@ -139,7 +141,9 @@ void pack_patch(const Unpacked_patch_t *const in_patch, const char in_name[10], 
 
 // Unpacks the patch in_patch into out_patch. If out_name is not NULL it will
 //  contain the name from in_patch.
-void unpack_patch(const Packed_patch_t *const in_patch, char out_name[NNAME], Unpacked_patch_t *out_patch) {
+void unpack_patch(const Packed_patch_t *const in_patch, char out_name[NNAME],
+                  Unpacked_patch_t *out_patch)
+{
     const u8 b1 = 0x1;
     const u8 b2 = 0b11;
     const u8 b3 = 0x7;
@@ -216,9 +220,11 @@ u8 calc_checksum(const Sysex_t *sysex) {
     return checksum;
 }
 
-// Construct a sysex that contains 32 copies of in_patch, all named in_name.
+// Make a sysex that contains 32 copies of in_patch, all named in_name.
 // If in_name is NULL, the patch will be named KeetjeSoes.
-void make_sysex_1(const Unpacked_patch_t in_patch, const char in_name[NNAME], Sysex_t *out_sysex) {
+void make_sysex_1(const Unpacked_patch_t in_patch, const char in_name[NNAME],
+                  Sysex_t *out_sysex)
+{
     Packed_patch_t ppatch = {};
     pack_patch(&in_patch, in_name, &ppatch);
     for (size_t i = 0; i < NPATCHES; i++) {
@@ -237,9 +243,11 @@ void make_sysex_1(const Unpacked_patch_t in_patch, const char in_name[NNAME], Sy
     out_sysex->checksum = calc_checksum(out_sysex);
 }
 
-// Construct a sysex that contains the 32 patches in in_patches, with names in_name.
+// Make a sysex that contains the 32 patches in in_patches, with names in_name.
 // If a name in in_names is NULL, the patch will be named KeetjeSoes.
-void make_sysex_32(const Unpacked_patch_t in_patches[NPATCHES], const char in_names[NPATCHES][NNAME], Sysex_t *out_sysex) {
+void make_sysex_32(const Unpacked_patch_t in_patches[NPATCHES],
+                   const char in_names[NPATCHES][NNAME], Sysex_t *out_sysex)
+{
     Packed_patch_t ppatch = {};
     for (size_t i = 0; i < NPATCHES; i++) {
         if (in_names == NULL) {
@@ -276,18 +284,11 @@ void save_sysex(const Sysex_t in_sysex, const char* filename) {
     fclose(outfile);
 }
 
-void py_save_patch(const u8 patch[NPARAMS], const char* filename,
-                   const char patchname[NNAME]) {
-    Sysex_t sysex = {};
-    Unpacked_patch_t upatch = *(Unpacked_patch_t*)patch;
-    make_sysex_1(upatch, patchname, &sysex);
-    save_sysex(sysex, filename);
-}
 
 // Returns -1 on failure, 0 otherwise.
 // Reads a sysex file named "filename" and stores its contents in out_sysex.
-// The file can either be a proper 4104-byte sysex file that is accepted by the DX7,
-//  or just 4096 bytes containing 32 consecutive DX7 patches.
+// The file can either be a proper 4104-byte sysex file that is accepted by
+//  the DX7, or just 4096 bytes containing 32 consecutive DX7 patches.
 int read_sysex(const char* filename, Sysex_t *out_sysex) {
     FILE* file = NULL;            // File struct to read from file
     size_t filesize = 0;           // Size of the file in bytes

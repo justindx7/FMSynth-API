@@ -4,6 +4,7 @@
 # - Come up with more default patch names
 
 """Sysex patch file generation using interop with a shared C library"""
+import
 import os
 import subprocess
 import ctypes

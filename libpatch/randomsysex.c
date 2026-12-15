@@ -48,13 +48,16 @@ Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes) {
     return sysexes;
 }
 
-// Calculate the means and standard deviations of "nsysexes" sysex structs in sysexes.
+// Calculate the means and standard deviations of "nsysexes" sysex structs
+//  in the array "sysexes".
 // Means and stds are calculated per parameter per algorithm.
 // The pointers "means" and "stds" should point to arrays
 //  of (n_parameters * n_algorithms) doubles.
 // The mean and std are calculated using an old but efficient method,
-//  results are only accurate to a couple (decimal) digits.void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes, double means[NSTATS], double stds[NSTATS]) {
-void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes, double means[NSTATS], double stds[NSTATS]) {
+//  results are only accurate to a couple (decimal) digits.
+void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes,
+                     double means[NSTATS], double stds[NSTATS])
+{
     u8 algo = 0;
     Unpacked_patch_t upatch = {};
     // const size_t nalgos = 32;
@@ -85,7 +88,8 @@ void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes, double means
                     param_value &= 0x3f;
                 }
 
-                // This way of doing mean and std doesn't have an amazing accuracy
+                // This way of doing mean and std doesn't
+                //  have an amazing accuracy
                 // But it's fairly fast and good enough
                 double temp = param_value - means[idx];
                 stds [idx] += k*temp*temp / (k+1);
@@ -104,23 +108,13 @@ void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes, double means
     }
 }
 
-// Wrapper that calls load_patches_dir and calc_means_stds in succession,
-//  to be called from Python.
-void py_dir_to_stats(const char* dirname, double means[NSTATS], double stds[NSTATS]) {
-    Sysex_t *sysexes = NULL;
-    size_t nsysexes;
-
-    sysexes = load_patches_dir(dirname, &nsysexes);
-    calc_means_stds(sysexes, nsysexes, means, stds);
-
-    free(sysexes);
-}
-
-
 // Fills out_patch with a random but plausible DX7 patch.
 // Takes the desired algorithm, as well as arrays of means and stds as
-//  calculated by "calc_means_stds".void make_random_patch(const u8 algo, const double means[NSTATS], const double stds[NSTATS], Unpacked_patch_t* out_patch) {
-void make_random_patch(const u8 algo, const double means[NSTATS], const double stds[NSTATS], Unpacked_patch_t* out_patch) {
+//  calculated by "calc_means_stds".
+void make_random_patch(const u8 algo,
+                       const double means[NSTATS], const double stds[NSTATS],
+                       Unpacked_patch_t* out_patch)
+{
     u8 patch_arr[NPARAMS] = {};
 
     for (size_t i = 0; i < NPARAMS; i++) {
@@ -136,37 +130,11 @@ void make_random_patch(const u8 algo, const double means[NSTATS], const double s
     *out_patch = *(Unpacked_patch_t*)patch_arr;
 }
 
-// Wrapper for make_random_patch that randomizes algo with rand() and returns
-//  an array instead of a Unpacked_patch_t.
-// Intended to be called from Python.
-void py_random_patch(const double means[NSTATS], const double stds[NSTATS], u8 out_patch[NPARAMS]) {
-    srand(time(0));
-    const u8 algo = rand() % 0x1f;
-    Unpacked_patch_t *upatch = (Unpacked_patch_t*)out_patch;
-
-    make_random_patch(algo, means, stds, upatch);
-
-    for (size_t o = 0; o < NOSCILLATORS; o++) {
-        upatch->osc[o].l1 = PARAM_MAX;
-        upatch->osc[o].l4 = 0;
-        upatch->osc[o].ff = 0;
-        upatch->osc[o].m = 0;
-    }
-    upatch->pl1 = 50;
-    upatch->pl2 = 50;
-    upatch->pl3 = 50;
-    upatch->pl4 = 50;
-    upatch->pr1 = 0;
-    upatch->pr2 = 0;
-    upatch->pr3 = 0;
-    upatch->pr4 = 0;
-    upatch->transp = 24;
-    upatch->alg = algo;
-}
-
 // Fills out_sysex with 32 randomly generated patches, all with the default name.
-// Takes an array of means and an array of stds as calculated by "calc_means_stds".
-void make_random_sysex(const double means[NSTATS], const double stds[NSTATS], Sysex_t *out_sysex) {
+// Takes an array of means and an array of stds as calculated by calc_means_stds.
+void make_random_sysex(const double means[NSTATS], const double stds[NSTATS],
+                       Sysex_t *out_sysex)
+{
     srand(time(0));
 
     Unpacked_patch_t upatches[NPATCHES] = {};
@@ -197,4 +165,58 @@ void make_random_sysex(const double means[NSTATS], const double stds[NSTATS], Sy
     }
 
     make_sysex_32(upatches, NULL, out_sysex);
+}
+
+// Wrapper for make_random_patch that randomizes algo with rand() and returns
+//  an array instead of a Unpacked_patch_t.
+// Intended to be called from Python.
+void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
+                     u8 out_patch[NPARAMS])
+{
+    srand(time(0));
+    const u8 algo = rand() % 0x1f;
+    Unpacked_patch_t *upatch = (Unpacked_patch_t*)out_patch;
+
+    make_random_patch(algo, means, stds, upatch);
+
+    for (size_t o = 0; o < NOSCILLATORS; o++) {
+        upatch->osc[o].l1 = PARAM_MAX;
+        upatch->osc[o].l4 = 0;
+        upatch->osc[o].ff = 0;
+        upatch->osc[o].m = 0;
+    }
+    upatch->pl1 = 50;
+    upatch->pl2 = 50;
+    upatch->pl3 = 50;
+    upatch->pl4 = 50;
+    upatch->pr1 = 0;
+    upatch->pr2 = 0;
+    upatch->pr3 = 0;
+    upatch->pr4 = 0;
+    upatch->transp = 24;
+    upatch->alg = algo;
+}
+
+// Wrapper that calls load_patches_dir and calc_means_stds in succession,
+//  to be called from Python.
+void py_dir_to_stats(const char* dirname,
+                     double means[NSTATS], double stds[NSTATS])
+{
+    Sysex_t *sysexes = NULL;
+    size_t nsysexes;
+
+    sysexes = load_patches_dir(dirname, &nsysexes);
+    calc_means_stds(sysexes, nsysexes, means, stds);
+
+    free(sysexes);
+}
+
+// Wrapper that calls make_sysex_1 and save_sysex in succession,
+//  meant to be called from Python.
+void py_save_patch(const u8 patch[NPARAMS], const char* filename,
+                   const char patchname[NNAME]) {
+    Sysex_t sysex = {};
+    Unpacked_patch_t upatch = *(Unpacked_patch_t*)patch;
+    make_sysex_1(upatch, patchname, &sysex);
+    save_sysex(sysex, filename);
 }
