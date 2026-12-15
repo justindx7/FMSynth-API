@@ -1,4 +1,7 @@
 #include <stdint.h>
+#include <stdlib.h>
+#include <dirent.h>
+#include <stdio.h>
 
 /*
  * Functions to take a list of 145 DX7 parameters and write them as a DX7 SYSEX file
@@ -95,39 +98,72 @@ typedef struct __attribute__((packed)) {
 } Unpacked_patch_t;
 
 
+// Returns the size of file "file" in bytes
+// Read offset in file will be reset to where it was before the function,
+// but will change during the function.
+size_t fgetsize(FILE* file);
+
+// Return the amount of regular files in the directory
+// pointed to by dir.
+// The read offset of dir will be 0 after the function returns.
+size_t dirsize(DIR *dir);
+
+// Take a mean and std and generate two random numbers according to a
+// standard distribution defined by mean and std
+// using the Box-Muller transformation
+// Only returns one output from the B-M algorithm so technically not as performant as possible
+double box_muller(double mean, double std);
+
+// Returns 1 if at least 1 oscillator in the patch all null
+// Returns 0 otherwise
+int patch_is_null(const Packed_patch_t *patch);
+
+// Packs the bytes in in_patch into out_patch. If in_name is not NULL it will be used for the name fields
+// in out_patch. Otherwise the out_patch will contain name KeetjeSoes
+void pack_patch(const Unpacked_patch_t *const in_patch, const char in_name[10], Packed_patch_t *out_patch);
+
+// Unpacks the patch in_patch into out_patch. If out_name is not NULL it will contain the name from in_patch.
+void unpack_patch(const Packed_patch_t *const in_patch, char out_name[10], Unpacked_patch_t *out_patch);
+
+// Calculate the checksum of the 4096 data bytes in sysex
+u8 calc_checksum(const Sysex_t *sysex);
+
+// Construct a sysex that contains 32 copies of in_patch, all named in_name.
+// If in_name is NULL, the patch will be named KeetjeSoes
+void make_sysex_1(const Unpacked_patch_t in_patch, const char in_name[10], Sysex_t *out_sysex);
+
+// Construct a sysex that contains the 32 patches in in_patches, with names in_name.
+// If a name in in_names is NULL, the patch will be named KeetjeSoes.
+void make_sysex_32(const Unpacked_patch_t in_patches[32], const char in_names[32][10], Sysex_t *out_sysex);
+
+// Save sysex in_sysex to a file named filename
+void save_sysex(const Sysex_t in_sysex, const char* filename);
+
+// Returns -1 on failure, 0 otherwise
+// Reads a sysex file named "filename" and stores its contents in out_sysex
+// The file can either be a proper 4104-byte sysex file that is accepted by the DX7
+// Or just 4096 bytes containing 32 consecutive DX7 patches.
+int read_sysex(const char* filename, Sysex_t *out_sysex);
+
+// Returns a pointer to an array of nsysexes Sysex_t structs
+// The structs will be filled with data from DX7 sysex files that exist in the directory dirname.
+// The array is malloc'd, the caller is respoinsible for freeing the array
+// Returns NULL on failure
+Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes);
+
+// Calculate the means and standard deviations of "nsysexes" sysex structs in sysexes
+// Means and stds are calculated per parameter per algorithm
+// The pointers "means" and "stds" should point to arrays of (n_parameters * n_algorithms) doubles
+// The mean and std are calculated using an old but efficient method, results are only accurate to a couple (decimal) digits
+void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes, double *means, double *stds);
+
+// Fills out_patch with a random but plausible DX7 patch
+// Takes the desired algorithm, as well as arrays of means and stds as calculated by "calc_means_stds"
+void make_random_patch(const u8 algo, const double means[], const double stds[], Unpacked_patch_t* out_patch);
+
+// Fills out_sysex with 32 randomly generated patches, all with the default name.
+// Takes an array of means and an array of stds as calculated by "calc_means_stds"
+void make_random_sysex(const double means[], const double stds[], Sysex_t *out_sysex);
 
 
-const static u8 node_levels[32][10] = {
-    {0,1,0,1,2,3},
-    {0,1,0,1,2,3},
-    {0,1,2,0,1,2},
-    {0,1,2,0,1,2},
-    {0,1,0,1,0,1},
-    {0,1,0,1,0,1},
-    {0,1,0,1,1,2},
-    {0,1,0,1,1,2},
-    {0,1,0,1,1,2},
-    {0,1,2,0,1,1},
-    {0,1,2,0,1,1},
-    {0,1,0,1,1,1},
-    {0,1,0,1,1,1},
-    {0,1,0,1,2,2},
-    {0,1,0,1,2,2},
-    {0,1,1,1,2,2},
-    {0,1,1,1,2,2},
-    {0,1,1,1,2,3},
-    {0,1,2,0,0,1},
-    {0,1,0,1,1,1},
-    {0,0,1,0,0,1},
-    {0,1,0,0,0,1},
-    {0,0,1,0,0,1},
-    {0,0,0,0,0,1},
-    {0,0,0,0,0,1},
-    {0,0,1,0,1,1},
-    {0,0,1,0,1,1},
-    {0,1,0,1,1,0},
-    {0,0,0,1,0,1},
-    {0,0,0,1,2,0},
-    {0,0,0,0,0,1},
-    {0,0,0,0,0,0},
-};
+void make_random_collection(const size_t n_patches, const double *means, const double *stds, const char* filename);
