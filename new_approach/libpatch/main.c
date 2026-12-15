@@ -52,12 +52,6 @@ int main(const int argc, const char** argv) {
 
     fclose(outfile);
 
-    Sysex_t out = {};
-    make_random_sysex(means, stds, &out);
-    save_sysex(out, "test.sysex");
-
-    // make_random_collection(40000*NPATCHES, means, stds, "collection.bin");
-
     free(means);
     free(stds);
 }

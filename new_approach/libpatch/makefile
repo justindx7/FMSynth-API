@@ -3,7 +3,7 @@ CFLAGS=-Wall -Wextra -Wpedantic
 LDFLAGS=-lm
 DEBUGFLAGS=-g -Og
 LIBFLAGS=-fPIC -shared -O3
-SOURCES=main.c randomsysex.c sysex.c
+SOURCES=main.c randompatch.c sysex.c
 OBJECTS=$(SOURCES:.c=.o)
 EXECUTABLE=randomsysex
 LIBRARY=libpatch.so

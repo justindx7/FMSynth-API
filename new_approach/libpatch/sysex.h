@@ -215,10 +215,11 @@ void py_save_patch(const u8 patch[NPARAMS], const char* filename,
 void py_dir_to_stats(const char* dirname,
                          double means[NSTATS], double stds[NSTATS]);
 
-// Wrapper for make_random_patch that randomizes algo with rand() and returns
-//  an array instead of a Unpacked_patch_t,
-//  meant to be called from Python.
+// Wrapper for make_random_patch that randomizes algo with rand() and gives
+//  an array instead of a struct. Gives both an unpacked and packed version of
+//  the patch in out_upatch and out_ppatch respectively.
+// Meant to be called from Python.
 void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
-                            u8 out_patch[NPARAMS]);
+                            u8 out_ppatch[PATCH_NBYTES], u8 out_upatch[NPARAMS]);
 
 #endif

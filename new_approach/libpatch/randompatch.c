@@ -171,11 +171,11 @@ void make_random_sysex(const double means[NSTATS], const double stds[NSTATS],
 //  an array instead of a Unpacked_patch_t.
 // Intended to be called from Python.
 void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
-                     u8 out_patch[NPARAMS])
+                     u8 out_ppatch[PATCH_NBYTES], u8 out_upatch[NPARAMS])
 {
     srand(time(0));
     const u8 algo = rand() % 0x1f;
-    Unpacked_patch_t *upatch = (Unpacked_patch_t*)out_patch;
+    Unpacked_patch_t *upatch = (Unpacked_patch_t*)out_upatch;
 
     make_random_patch(algo, means, stds, upatch);
 
@@ -195,6 +195,9 @@ void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
     upatch->pr4 = 0;
     upatch->transp = 24;
     upatch->alg = algo;
+    
+    Packed_patch_t *ppatch = (Packed_patch_t*)out_ppatch;
+    pack_patch(upatch, NULL, ppatch);
 }
 
 // Wrapper that calls load_patches_dir and calc_means_stds in succession,

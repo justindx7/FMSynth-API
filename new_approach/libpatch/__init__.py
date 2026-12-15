@@ -2,6 +2,7 @@
 # - Generate audio on the fly
 # - Add comments to this file
 # - Come up with more default patch names
+# - Maybe move the class out of __init__.py but really i dont care that much tbh
 
 """Sysex patch file generation using interop with a shared C library"""
 import os
@@ -31,10 +32,10 @@ class PatchInterface():
         self.NPARAMS = 145
         self.NALGOS = 32
         self.NSTATS = self.NPARAMS*self.NALGOS
+        self.PATCH_NBYTES = 128
 
         currentdir = os.getcwd()
         dir_path = os.path.dirname(os.path.realpath(__file__)) 
-        print(dir_path, currentdir)
         os.chdir(dir_path)
         subprocess.run(["make", "install", "-j"], check=True,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -54,7 +55,8 @@ class PatchInterface():
 
         self.randpatch_cfunc: ctypes._NamedFuncPointer = c_lib.py_random_patch
         self.randpatch_cfunc.argtypes = [
-            (self.NSTATS*c_double), (self.NSTATS*c_double), (self.NPARAMS*c_uint8)
+            (self.NSTATS*c_double), (self.NSTATS*c_double), 
+            (self.PATCH_NBYTES*c_uint8), (self.NPARAMS*c_uint8)
         ]
 
         self.savepatch_cfunc: ctypes._NamedFuncPointer = c_lib.py_save_patch
@@ -63,13 +65,15 @@ class PatchInterface():
         ]
 
 
-    def randpatch(self) -> np.ndarray:
+    def randpatch(self) -> tuple[np.ndarray, np.ndarray]:
         """
-        Returns a numpy array of 145 values that represent a randomly generated but plausible DX7 patch.
+        Returns a plausible patch for the DX7. Both the unpacked 145 byte and the packed 128 byte 
+        representation are returned, respectively.
         """
-        out_patch = as_ctypes(np.zeros(self.NPARAMS, dtype=np.uint8))
-        self.randpatch_cfunc(self.means, self.stds, out_patch)
-        return as_array(out_patch)
+        out_upatch = as_ctypes(np.zeros(self.NPARAMS, dtype=np.uint8))
+        out_ppatch = as_ctypes(np.zeros(self.PATCH_NBYTES, dtype=np.uint8))
+        self.randpatch_cfunc(self.means, self.stds, out_ppatch, out_upatch)
+        return as_array(out_ppatch), as_array(out_upatch)
 
 
     def save_patch(self, patch: np.ndarray, filename: str,
