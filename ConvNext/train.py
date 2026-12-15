@@ -1,7 +1,6 @@
 """PatchGenerator training loop"""
 
 import torch
-import os
 from torch.nn import CrossEntropyLoss
 from torch.utils.data import DataLoader
 from dx7pytorch import DXDataset
@@ -13,8 +12,9 @@ from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES, N_OPERATORS
 
 N_EPOCH = 100
 # N_WORKERS = 4 # default for low vram hardware
-N_WORKERS = os.cpu_count() or 1 # amount of paralel processes
-BATCH_SIZE = N_WORKERS # use for low vram hardware
+N_WORKERS = 8 # default for das6 
+# BATCH_SIZE = N_WORKERS * 2 # use for low vram hardware
+BATCH_SIZE = 64 # default for das6 
 
 SAMPLE_RATE = 16000  # 16kHz
 VALID_NOTES = (60,)
