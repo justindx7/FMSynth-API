@@ -48,12 +48,12 @@ class TransposedLayerNorm(nn.Module):
 
 # idea from wav2vec 2.0 paper encoder that reduces the audio buffer to tokens
 class CNNEncoder(nn.Module):
-    def __init__(self):
+    def __init__(self, n_samples=32000, channels=128):
         super().__init__()
+        self.channels = channels # amount of features per token
 
         layers = []
         in_channels = 1
-        channels = 128
 
         kernel_widths = (10,3,3,3,3,2,2)
         strides =  (5,2,2,2,2,2,2)
@@ -67,18 +67,19 @@ class CNNEncoder(nn.Module):
             in_channels = channels
         
         self.convs = nn.Sequential(*layers)
+        with torch.no_grad():
+            self.n_tokens = self.convs(torch.zeros(1, 1, n_samples)).shape[-1]
 
     def forward(self, x):
         # transpose it here then we get a token with a vector of features
         return self.convs(x).transpose(1,2)
 
 class TransformerEncoder(nn.Module):
-    def __init__(self, d_model=256, n_heads=4, n_layers=4, dropout=0.1):
+    def __init__(self, d_model, n_tokens,n_heads=4, n_layers=4, dropout=0.1):
         super().__init__()
         # we are using absolute positional encodings instead of relative because this was way easier to implement
         # and we have a constant size of input (2sec of audio) so it should work fine.
         # this parameter learns the positional encoding look at Understanding Deep Learning book  12.3.1
-        n_tokens = 99
         self.abs_pos_emb= nn.Parameter(torch.zeros(1, n_tokens, d_model))
         # init the pos embeddings with small random values like BERT
         nn.init.trunc_normal_(self.abs_pos_emb, std=0.02)
@@ -105,6 +106,26 @@ class TransformerEncoder(nn.Module):
             # dropout regularizer
             x = self.dropout(x)
             return self.layers(x)
+
+class TransformerBackbone(nn.Module):
+    def __init__(self, n_samples=32000, n_heads=4, n_layers=2, dropout=0.1):
+        super().__init__()
+        self.cnn = CNNEncoder(n_samples=n_samples)  # exposes .channels and .n_tokens
+        d_model = self.cnn.channels
+
+        self.transformer = TransformerEncoder(
+            d_model=d_model,
+            n_tokens=self.cnn.n_tokens,
+            n_heads=n_heads,
+            n_layers=n_layers,
+            dropout=dropout,
+        )
+        self.num_features = d_model * 2  # mean + max pooling
+
+    def forward(self, x):
+        x = self.cnn(x)
+        x = self.transformer(x)
+        return torch.cat([x.mean(1), x.amax(1)], dim=-1) 
     
 
 class Model(nn.Module):
