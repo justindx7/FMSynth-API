@@ -15,6 +15,7 @@ class Audio2Spectrogram(nn.Module):
     def forward(self, audio):
         return (self.db(self.spec(audio)) + 40.0) / 40.0
 
+
 N_OPERATORS = 6
 CONFIGS_PER_OPERATOR = 21
 def calc_config_indices_to_keep() -> list[int]:
@@ -171,6 +172,8 @@ class TransformerBackbone(nn.Module):
 class Model(nn.Module):
     def __init__(self):
         super().__init__()
+
+        self.audio_to_spec = Audio2Spectrogram()
         # ConvNext backbone
         self.convnext_part = timm.create_model(
             model_name="convnextv2_tiny",
@@ -201,8 +204,11 @@ class Model(nn.Module):
 
         self.feedback_head = nn.Linear(hidden, 8)  # one of 8 feedback modes
 
-    def forward(self, spectrogram, audio_buffer):
-        # get convnext features
+    def forward(self, audio_buffer):
+        if audio_buffer.dim() == 2:
+            audio_buffer = audio_buffer.unsqueeze(1)
+
+        spectrogram = self.audio_to_spec(audio_buffer)
         convnext_features = self.convnext_part(spectrogram)
         transformer_features = self.transformer_part(audio_buffer)
         features = self.fusion(torch.cat([convnext_features, transformer_features], dim=-1))
