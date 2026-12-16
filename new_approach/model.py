@@ -1,6 +1,7 @@
 from torch import nn
 import torchaudio
 import timm
+import torch
 
 class OperatorHead(nn.Module):
     """
@@ -36,10 +37,6 @@ class OperatorHead(nn.Module):
         return {name: head(x) for name, head in self.heads.items()}
 
 
-# paper uses a CNN that acts as a relative positional embedding idunno tf this means
-class ConvPositionalEmbedding(nn.Module):
-    pass
-
 # LayerNorm over the channel dim for (B, C, T) conv outputs (transposes to (B, T, C) and back)
 class TransposedLayerNorm(nn.Module):
     def __init__(self, channels):
@@ -71,16 +68,28 @@ class CNNEncoder(nn.Module):
         
         self.convs = nn.Sequential(*layers)
 
+    def forward(self, x):
+        # transpose it here then we get a token with a vector of features
+        return self.convs(x).transpose(1,2)
+
 class TransformerEncoder(nn.Module):
     def __init__(self, d_model=256, n_heads=4, n_layers=4, dropout=0.1):
         super().__init__()
-        self.pos_conv = ConvPositionalEmbedding()
+        # we are using absolute positional encodings instead of relative because this was way easier to implement
+        # and we have a constant size of input (2sec of audio) so it should work fine.
+        # this parameter learns the positional encoding look at Understanding Deep Learning book  12.3.1
+        n_tokens = 99
+        self.abs_pos_emb= nn.Parameter(torch.zeros(1, n_tokens, d_model))
+        # init the pos embeddings with small random values like BERT
+        nn.init.trunc_normal_(self.abs_pos_emb, std=0.02)
+
         self.norm = nn.LayerNorm(d_model)
         self.dropout = nn.Dropout(dropout)
 
         layer = nn.TransformerEncoderLayer(
             d_model=d_model,
             nhead=n_heads,
+            dim_feedforward = d_model * 4,
             dropout=dropout,
             activation="gelu",
             batch_first=True,
@@ -89,8 +98,14 @@ class TransformerEncoder(nn.Module):
         self.layers = nn.TransformerEncoder(
             layer, num_layers=n_layers, enable_nested_tensor=False
         )
-        #TODO add forward method
 
+        def forward(self, x):
+            x = x + self.abs_pos_emb # positional embeddings added to input like described in Understanding Deep learning book
+            x = self.norm(x)
+            # dropout regularizer
+            x = self.dropout(x)
+            return self.layers(x)
+    
 
 class Model(nn.Module):
     def __init__(self):
