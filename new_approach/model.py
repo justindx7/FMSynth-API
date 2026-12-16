@@ -3,6 +3,18 @@ import torchaudio
 import timm
 import torch
 
+
+class Audio2Spectrogram(nn.Module):
+    """Transforms a audio sample into a spectrogram Tensor"""
+
+    def __init__(self, n_fft=800, hop=200):
+        super().__init__()
+        self.spec = torchaudio.transforms.Spectrogram(n_fft=n_fft, hop_length=hop)
+        self.db = torchaudio.transforms.AmplitudeToDB(stype="power", top_db=None)
+
+    def forward(self, audio):
+        return (self.db(self.spec(audio)) + 40.0) / 40.0
+
 N_OPERATORS = 6
 CONFIGS_PER_OPERATOR = 21
 def calc_config_indices_to_keep() -> list[int]:
@@ -96,6 +108,9 @@ class CNNEncoder(nn.Module):
             self.n_tokens = self.convs(torch.zeros(1, 1, n_samples)).shape[-1]
 
     def forward(self, x):
+        if x.dim() == 2:
+            x = x.unsqueeze(1)
+
         # transpose it here then we get a token with a vector of features
         return self.convs(x).transpose(1,2)
 
@@ -186,10 +201,10 @@ class Model(nn.Module):
 
         self.feedback_head = nn.Linear(hidden, 8)  # one of 8 feedback modes
 
-    def forward(self, x):
+    def forward(self, spectrogram, audio_buffer):
         # get convnext features
-        convnext_features = self.convnext_part(x)
-        transformer_features = self.transformer_part(x)
+        convnext_features = self.convnext_part(spectrogram)
+        transformer_features = self.transformer_part(audio_buffer)
         features = self.fusion(torch.cat([convnext_features, transformer_features], dim=-1))
 
         logits = [
@@ -197,6 +212,7 @@ class Model(nn.Module):
         ]
 
         # add algorithm and feedback output logits
-        logits.extend(self.feedback_head(features))
+        logits.append(self.feedback_head(features))
+
         return logits
 
