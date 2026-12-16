@@ -3,6 +3,31 @@ import torchaudio
 import timm
 import torch
 
+N_OPERATORS = 6
+CONFIGS_PER_OPERATOR = 21
+def calc_config_indices_to_keep() -> list[int]:
+    """Return a list of the DX7 config indices that the model predicts"""
+    keep_indices = []
+    # for each operator keep 12 important configurations of the 21
+    for op in range(N_OPERATORS):
+        start = op * CONFIGS_PER_OPERATOR
+        keep_indices.extend(range(start, start + 8))  # eg_rate_1-4 + eg_lvl_1-4
+        keep_indices.append(start + 16)  # output_level
+        keep_indices.extend(
+            range(start + 18, start + CONFIGS_PER_OPERATOR)
+        )  # coarse + fine + tune
+
+    # also keep global configs for algorithm + feedback == [134:136]
+    # keep_indices.extend((134, 135)) we keep algo fixed
+    keep_indices.append(135)
+
+    return keep_indices
+
+
+KEEP_INDICES = calc_config_indices_to_keep()
+
+
+
 class OperatorHead(nn.Module):
     """
     Head for classifying the (important) configuration classes
@@ -100,12 +125,12 @@ class TransformerEncoder(nn.Module):
             layer, num_layers=n_layers, enable_nested_tensor=False
         )
 
-        def forward(self, x):
-            x = x + self.abs_pos_emb # positional embeddings added to input like described in Understanding Deep learning book
-            x = self.norm(x)
-            # dropout regularizer
-            x = self.dropout(x)
-            return self.layers(x)
+    def forward(self, x):
+        x = x + self.abs_pos_emb # positional embeddings added to input like described in Understanding Deep learning book
+        x = self.norm(x)
+        # dropout regularizer
+        x = self.dropout(x)
+        return self.layers(x)
 
 class TransformerBackbone(nn.Module):
     def __init__(self, n_samples=32000, n_heads=4, n_layers=2, dropout=0.1):
@@ -140,17 +165,38 @@ class Model(nn.Module):
         )
         n_convnext_features: int = self.convnext_part.num_features
         # Transformer backbone that uses a CNN to "tokenize" the input audio buffer into smaller tokens than raw samples
-        
+        self.transformer_part = TransformerBackbone()
+        n_transformer_features = self.transformer_part.num_features 
 
         # MLP to combine features
+        dropout = 0.1
+        hidden = 512
+        self.fusion = nn.Sequential(
+            nn.Linear(n_convnext_features + n_transformer_features, hidden),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden, hidden),
+            nn.GELU(),
+        )
 
 
         # seperate output feature extraction layers
+        n_ops = 6
+        self.op_heads = nn.ModuleList([OperatorHead(hidden) for _ in range(n_ops)])
+
+        self.feedback_head = nn.Linear(hidden, 8)  # one of 8 feedback modes
 
     def forward(self, x):
         # get convnext features
-        features = self.convnext_part(x)
+        convnext_features = self.convnext_part(x)
+        transformer_features = self.transformer_part(x)
+        features = self.fusion(torch.cat([convnext_features, transformer_features], dim=-1))
 
-        # compute operator head output logits
+        logits = [
+            output for head in self.op_heads for output in head(features).values()
+        ]
+
+        # add algorithm and feedback output logits
+        logits.extend(self.feedback_head(features))
         return logits
 
