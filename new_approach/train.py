@@ -12,8 +12,9 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 from time import time
 # Training constants
 
-N_PATCHES = 10000
+N_PATCHES = 100000
 N_EPOCH = 100
+SPLIT = 0.7
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
 ALGORITHM = 7 
@@ -195,7 +196,7 @@ def main():
    
     if True:
         train_data = RandDX7Dataset(
-            N_PATCHES,
+            int(N_PATCHES * SPLIT),
             SAMPLE_RATE,
             "dataset",
             VALID_NOTES[0],
@@ -203,12 +204,12 @@ def main():
             NOTE_ON_LEN,
             NOTE_OFF_LEN,
             dx7_algorithm=ALGORITHM,
-            split=0.7,
+            split=SPLIT,
             is_trainset=True,
             seed=RANDOM_SEED
         )
         validation_data = RandDX7Dataset(
-            N_PATCHES,
+            int(N_PATCHES * (1-SPLIT)),
             SAMPLE_RATE,
             "dataset",
             VALID_NOTES[0],
@@ -216,7 +217,7 @@ def main():
             NOTE_ON_LEN,
             NOTE_OFF_LEN,
             dx7_algorithm=ALGORITHM,
-            split=0.3,
+            split=1-SPLIT,
             is_trainset=False,
             seed=RANDOM_SEED
         )
