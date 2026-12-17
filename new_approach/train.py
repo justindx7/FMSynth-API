@@ -195,7 +195,7 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
             f"validation loss: {validation_loss}, validation accuracy: {validation_accuracy}"
         )
         print_accuracies(head_acc)
-        print(f"{time()-prevtime}s for this epoch. Rolling average {(time()-starttime)/epoch}s.")
+        print(f"{time()-prevtime}s for this epoch. Rolling average {(time()-starttime)/(epoch+1)}s.")
         print("-----------------------------------------------------------")
 
 
