@@ -29,22 +29,6 @@ NOTE_OFF_LEN = SAMPLE_RATE
 SUBSAMPLE_RATIO = 0.1
 RANDOM_SEED = 1234
 
-OPERATOR_PARAM_ORDER = [
-    "r1",
-    "r2",
-    "r3",
-    "r4",
-    "l1",
-    "l2",
-    "l3",
-    "l4",
-    "out",
-    "crs",
-    "fin",
-    "tun",
-]
-N_PARAMS = len(OPERATOR_PARAM_ORDER)
-
 # Setup torch accelerator device
 device = (
     torch.accelerator.current_accelerator()
@@ -79,15 +63,19 @@ def calc_mean_loss(pred, y, loss_fn):
     """Returns the mean loss of each prediction"""
     return torch.stack([loss_fn(p, y[:, i]) for i, p in enumerate(pred)]).mean()
 
-
 def print_accuracies(acc_arr):
     """Prints the accuracy of each parameter"""
-    for op in range(N_OPERATORS):
-        vals = acc_arr[op * N_PARAMS : (op + 1) * N_PARAMS]
+    OPERATOR_PARAM_ORDER = [
+        "r1", "r2", "r3", "r4",
+        "l1", "l2", "l3", "l4",
+        "out", "crs", "fin", "tun",
+    ]
+    n = len(OPERATOR_PARAM_ORDER)
+    for op in range(6):
+        vals = acc_arr[op * n:(op + 1) * n]
         parts = [f"{name} {v:.2f}" for name, v in zip(OPERATOR_PARAM_ORDER, vals)]
         print(f"Op{op + 1}: " + " | ".join(parts))
     print(f"Global: fb {acc_arr[-1]:.2f}")
-
 
 def calc_accuracy_mean(pred, y):
     """Returns the mean of each prediction"""
