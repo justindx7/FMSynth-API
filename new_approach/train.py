@@ -2,6 +2,7 @@
 
 import torch
 from torch.nn import CrossEntropyLoss
+from loss_functions import CDWCrossEntropy
 from torch.utils.data import DataLoader
 from dx7pytorch import DXDataset
 from dx7dataset import RandDX7Dataset
@@ -11,7 +12,7 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 from time import time
 # Training constants
 
-N_PATCHES = 1000
+N_PATCHES = 100
 N_EPOCH = 100
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
@@ -107,8 +108,7 @@ def evaluate(model, dataloader, loss_fn):
             batch_size = data["audio"].size(0)  # get real batch size
             # input and output conversion to model input/ouput format
             x_batch = data["audio"].to(device, non_blocking=True)
-            y_batch = data["patch"].to(device, non_blocking=True)
-            # y_batch = remove_unused(data["patch"].to(device, non_blocking=True))
+            y_batch = remove_unused(data["patch"].to(device, non_blocking=True))
             # predict
             preds = predict(model, x_batch)
             # get loss and accuracy
@@ -271,7 +271,8 @@ def main():
     # Train the model with AdamW and CrossEntropyLoss
     model = Model().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-4)
-    loss_function = CrossEntropyLoss()
+    # loss_function = CrossEntropyLoss()
+    loss_function = CDWCrossEntropy()
 
     # Start the training loop
     # TODO: add the scheduler like sound2synth
