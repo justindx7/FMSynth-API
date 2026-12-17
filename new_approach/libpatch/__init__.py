@@ -110,6 +110,3 @@ class PatchInterface():
         self.savepatch_cfunc(c_patch, c_filename, c_patchname)
 
 
-pi1 = PatchInterface("../dataset", split=0.7, lower_split=False)
-pi2 = PatchInterface("../dataset", split=0.3, lower_split=True)
-
