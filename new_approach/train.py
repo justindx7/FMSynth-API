@@ -8,7 +8,7 @@ from dx7dataset import RandDX7Dataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 
 from model import Model, KEEP_INDICES, N_OPERATORS
-
+from time import time
 # Training constants
 
 N_PATCHES = 1000
@@ -86,7 +86,7 @@ def print_accuracies(acc_arr):
         vals = acc_arr[op * N_PARAMS : (op + 1) * N_PARAMS]
         parts = [f"{name} {v:.2f}" for name, v in zip(OPERATOR_PARAM_ORDER, vals)]
         print(f"Op{op + 1}: " + " | ".join(parts))
-    print(f"Global: alg {acc_arr[-2]:.2f} | fb {acc_arr[-1]:.2f}")
+    print(f"Global: fb {acc_arr[-1]:.2f}")
 
 
 def calc_accuracy_mean(pred, y):
@@ -141,6 +141,8 @@ def evaluate(model, dataloader, loss_fn):
 def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
     best_loss = float("inf")
 
+    starttime = time()
+    prevtime = time()
     for epoch in range(N_EPOCH):
         model.train()
 
@@ -188,11 +190,12 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
             torch.save(model.state_dict(), "best_model.pt")
 
         print(f"-----------------------EPOCH: {epoch}-----------------------")
-        print(f"train loss: {train_loss}, train accuracy: {train_accuracy}")
+        print(f"train loss:    {train_loss},      train accuracy:      {train_accuracy}")
         print(
             f"validation loss: {validation_loss}, validation accuracy: {validation_accuracy}"
         )
         print_accuracies(head_acc)
+        print(f"{time()-prevtime}s for this epoch. Rolling average {(time()-starttime)/epoch}s.")
         print("-----------------------------------------------------------")
 
 
