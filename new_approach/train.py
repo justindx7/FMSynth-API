@@ -11,7 +11,7 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 
 # Training constants
 
-N_PATCHES = 10
+N_PATCHES = 2000
 N_EPOCH = 100
 # N_WORKERS = 4 # default for low vram hardware
 N_WORKERS = 8 # default for das6 
@@ -197,30 +197,30 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
 def main():
 
     # Load dataset
-    # dataset = DXDataset(
-    #     SAMPLE_RATE,
-    #     "../ConvNext/dataset/collection.bin",
-    #     valid_notes=VALID_NOTES,
-    #     valid_velocities=VALID_VELOCITIES,
-    #     note_on_len=NOTE_ON_LEN,
-    #     note_off_len=NOTE_OFF_LEN,
-    #     subsample_ratio=SUBSAMPLE_RATIO,
-    #     # only patches that use only the ratio setting
-    #     filter_function=all_ratio,
-    #     # only single notes are produced
-    #     mode_probabilities=[1.0, 0.0, 0.0],
-    # )
+    dataset = DXDataset(
+        SAMPLE_RATE,
+        "../ConvNext/dataset/collection.bin",
+        valid_notes=VALID_NOTES,
+        valid_velocities=VALID_VELOCITIES,
+        note_on_len=NOTE_ON_LEN,
+        note_off_len=NOTE_OFF_LEN,
+        subsample_ratio=SUBSAMPLE_RATIO,
+        # only patches that use only the ratio setting
+        filter_function=all_ratio,
+        # only single notes are produced
+        mode_probabilities=[1.0, 0.0, 0.0],
+    )
    
 
-    dataset = RandDX7Dataset(
-        N_PATCHES,
-        SAMPLE_RATE,
-        "dataset",
-        VALID_NOTES[0],
-        VALID_VELOCITIES[0],
-        NOTE_ON_LEN,
-        NOTE_OFF_LEN
-    )
+    #dataset = RandDX7Dataset(
+    #    N_PATCHES,
+    #    SAMPLE_RATE,
+    #    "dataset",
+    #    VALID_NOTES[0],
+    #    VALID_VELOCITIES[0],
+    #    NOTE_ON_LEN,
+    #    NOTE_OFF_LEN
+    #)
 
     # Create training and validation split
     n_train_examples = int(len(dataset) * 0.7)
