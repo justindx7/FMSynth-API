@@ -3,7 +3,7 @@
 import torch
 from torch.nn import CrossEntropyLoss
 from torch.utils.data import DataLoader
-# from dx7pytorch import DXDataset
+from dx7pytorch import DXDataset
 from dx7dataset import RandDX7Dataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 
@@ -11,7 +11,7 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 
 # Training constants
 
-N_PATCHES = 100
+N_PATCHES = 10
 N_EPOCH = 100
 # N_WORKERS = 4 # default for low vram hardware
 N_WORKERS = 8 # default for das6 
@@ -197,20 +197,6 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
 def main():
 
     # Load dataset
-    # dataset = DXDataset(
-    #     SAMPLE_RATE,
-    #     "./dataset/collection.bin",
-    #     valid_notes=VALID_NOTES,
-    #     valid_velocities=VALID_VELOCITIES,
-    #     note_on_len=NOTE_ON_LEN,
-    #     note_off_len=NOTE_OFF_LEN,
-    #     subsample_ratio=SUBSAMPLE_RATIO,
-    #     # only patches that use only the ratio setting
-    #     filter_function=all_ratio,
-    #     # only single notes are produced
-    #     mode_probabilities=[1.0, 0.0, 0.0],
-    # )
-    
     dataset = RandDX7Dataset(
         N_PATCHES,
         SAMPLE_RATE,
