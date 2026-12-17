@@ -1,7 +1,7 @@
 CC=gcc
-CFLAGS=-Wall -Wextra -Wpedantic
+CFLAGS=-Wall -Wextra -Wpedantic -march=native
 LDFLAGS=-lm
-DEBUGFLAGS=-g -Og
+DEBUGFLAGS=-g -O3
 LIBFLAGS=-fPIC -shared -O3
 SOURCES=main.c randompatch.c sysex.c
 OBJECTS=$(SOURCES:.c=.o)

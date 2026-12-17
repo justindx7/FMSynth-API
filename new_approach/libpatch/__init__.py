@@ -28,7 +28,7 @@ class PatchInterface():
         is None a default name will be assigned.
     
     """
-    def __init__(self, dirname: str) -> None:
+    def __init__(self, dirname: str, split: float = 0.0, lower_split: bool = False) -> None:
         self.NPARAMS = 145
         self.NALGOS = 32
         self.NSTATS = self.NPARAMS*self.NALGOS
@@ -48,10 +48,14 @@ class PatchInterface():
         self.stds : ctypes.Array[c_double] = as_ctypes(
             np.zeros(self.NSTATS, dtype=np.double)
         )
-
+        
         dirname_bytes = ctypes.create_string_buffer(dirname.encode("utf-8"))
         makestats_cfunc = c_lib.py_dir_to_stats
-        makestats_cfunc(dirname_bytes, self.means, self.stds)
+        c_split = ctypes.c_double(split)
+        c_lower_split = ctypes.c_bool(lower_split)
+        c_salt = ctypes.c_uint64(np.random.randint(2**64))
+        makestats_cfunc(dirname_bytes, c_split, c_lower_split, c_salt,
+                        self.means, self.stds)
 
         self.randpatch_cfunc: ctypes._NamedFuncPointer = c_lib.py_random_patch
         self.randpatch_cfunc.argtypes = [
@@ -104,3 +108,8 @@ class PatchInterface():
             c_patchname = None
 
         self.savepatch_cfunc(c_patch, c_filename, c_patchname)
+
+
+pi1 = PatchInterface("../dataset", split=0.7, lower_split=False)
+pi2 = PatchInterface("../dataset", split=0.3, lower_split=True)
+

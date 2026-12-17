@@ -3,51 +3,98 @@
 #include <unistd.h> // chdir
 #include <math.h>
 
+// Find the 32-bit hash of the 128-byte packed patch ppatch.
+// Uses a "salt" (not really a salt) as the start value of the hash.
+// Uses Jenkins' one_at_a_time hash algorithm.
+inline uint64_t hash_patch(const u8 patch_bytes[128], const uint64_t salt) {
+    uint64_t hash = salt; /* init value */
+    
+    for (size_t i = 0; i < PATCH_NBYTES; i++) {
+        hash = ((hash << 5) + hash) + patch_bytes[i];
+    }
+    for (size_t i = 0; i < sizeof(uint64_t); i++) {
+        hash = ((hash << 5) + hash) + ((u8*)&salt)[i];
+    }
+    return hash;
+}
+
+
 // Returns a pointer to an array of nsysexes Sysex_t structs.
 // The structs will be filled with data from DX7 sysex files that exist in the
 //  directory dirname.
 // The array is malloc'd, the caller is respoinsible for freeing the array.
 // Returns NULL on failure.
-Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes) {
+// The function can also ignore a number of patches to generate only a train
+//  or test set. Each patch is hashed into a 32-bit unsigned integer. If the integer
+//  is above/below threshold it is ignored. If split_over_under > 0 it ignores patches
+//  under threshold, if split_over_under < 0 it ignores patches over threshold, and
+//  if split_over_under == 0 it ignores threshold and accepts all patches.
+Packed_patch_t* load_patches_dir(const char* dirname, 
+    const int8_t split_over_under, const uint64_t threshold, const uint64_t salt,
+    size_t *npatches) 
+{
     DIR *dir;
     struct dirent* entry;
-    size_t n = 0;
+    size_t dir_size = 0;
 
     if (!(dir = opendir(dirname))) {
         fprintf(stderr, "Could not open directory %s\n", dirname);
-        *nsysexes = 0;
+        *npatches = 0;
         return NULL;
     }
 
-    n = dirsize(dir);
+    dir_size = dirsize(dir);
 
-    if (n == 0) {
+    if (dir_size == 0) {
         fprintf(stderr, "Empty directory\n");
-        *nsysexes = 0;
+        *npatches = 0;
         return NULL;
     }
 
-    Sysex_t *sysexes = (Sysex_t*)malloc(n * sizeof(Sysex_t));
-
+    Packed_patch_t *patches = (Packed_patch_t*)
+                                malloc(dir_size*NPATCHES*PATCH_NBYTES);
+    Sysex_t sysex = {};
+    Packed_patch_t *patch;
+    size_t np = 0;
+    
+    char cwd[PATH_MAX]; 
+    getcwd(cwd, PATH_MAX);
     chdir(dirname);
-    size_t i = 0;
+    uint64_t phash;
+    
     while ((entry = readdir(dir))) {
         if (entry->d_type != DT_REG) {
             continue;
         }
 
-        Sysex_t sysex = {};
         if (read_sysex(entry->d_name, &sysex) == 0) {
-            sysexes[i] = sysex;
-            i++;
+            for (size_t p = 0; p < NPATCHES; p++) {
+                patch = &sysex.patches[p];
+                if (split_over_under == 0) {
+                    patches[np] = *patch;
+                    np++;
+                    continue;
+                }
+                
+                phash = hash_patch((u8*)patch, salt);
+                
+                // printf("%s hash: %u\t(%i)\n", entry->d_name, phash, (phash > threshold));
+                
+                if ((split_over_under < 0 && phash <  threshold) ||
+                    (split_over_under > 0 && phash >= threshold)
+                   ) {
+                    patches[np] = *patch;
+                    np++;
+                }
+            }
         }
     }
-    chdir("..");
+    chdir(cwd);
 
     closedir(dir);
-    *nsysexes = i;
-    sysexes = (Sysex_t*)realloc(sysexes, i*sizeof(Sysex_t));
-    return sysexes;
+    *npatches = np;
+    patches = (Packed_patch_t*)realloc(patches, np*PATCH_NBYTES);
+    return patches;
 }
 
 // Calculate the means and standard deviations of "nsysexes" sysex structs
@@ -57,49 +104,45 @@ Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes) {
 //  of (n_parameters * n_algorithms) doubles.
 // The mean and std are calculated using an old but efficient method,
 //  results are only accurate to a couple (decimal) digits.
-void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes,
+void calc_means_stds(const Packed_patch_t *patches, const size_t npatches,
                      double means[NSTATS], double stds[NSTATS])
 {
     u8 algo = 0;
     Unpacked_patch_t upatch = {};
-    // const size_t nalgos = 32;
-    // const size_t nparams = 145;
     size_t n_per_algo[NALGOS] = {};
 
-    for (size_t i = 0; i < nsysexes; i++) {
-        for (size_t p = 0; p < 32; p++) {
-            // Don't count patches that likely aren't functional
-            if (patch_is_null(&sysexes[i].patches[p])) {
-                continue;
+    for (size_t p = 0; p < npatches; p++) {
+        // Don't count patches that likely aren't functional
+        if (patch_is_null(&patches[p])) {
+            continue;
+        }
+
+        algo = patches[p].alg;
+        n_per_algo[algo]++;
+        unpack_patch(&patches[p], NULL, &upatch);
+
+        size_t k = n_per_algo[algo];
+        for (size_t v = 0; v < NPARAMS; v++) {
+            u8 param_value = ((u8*)&upatch)[v];
+            size_t idx = NPARAMS*algo + v;
+            // For some reason some parameters can be >99 which is impossible
+            // But it's there in the dataset
+            // I'm guessing the top bit is corrupt and should be 0
+            // Which is ominous because that implies there's more
+            // corrupt bits we can't detect
+            if (param_value > 99) {
+                param_value &= 0x3f;
             }
 
-            algo = sysexes[i].patches[p].alg;
-            n_per_algo[algo]++;
-            unpack_patch(&sysexes[i].patches[p], NULL, &upatch);
-
-            size_t k = n_per_algo[algo];
-            for (size_t v = 0; v < NPARAMS; v++) {
-                u8 param_value = ((u8*)&upatch)[v];
-                size_t idx = NPARAMS*algo + v;
-                // For some reason some parameters can be >99 which is impossible
-                // But it's there in the dataset
-                // I'm guessing the top bit is corrupt and should be 0
-                // Which is ominous because that implies there's more
-                // corrupt bits we can't detect
-                if (param_value > 99) {
-                    param_value &= 0x3f;
-                }
-
-                // This way of doing mean and std doesn't
-                //  have an amazing accuracy
-                // But it's fairly fast and good enough
-                double temp = param_value - means[idx];
-                stds [idx] += k*temp*temp / (k+1);
-                means[idx] += temp / (k+1);
-           }
+            // This way of doing mean and std doesn't
+            //  have an amazing accuracy
+            // But it's fairly fast and good enough
+            double temp = param_value - means[idx];
+            stds [idx] += k*temp*temp / (k+1);
+            means[idx] += temp / (k+1);
         }
     }
-
+    
     for (size_t a = 0; a < NALGOS; a++) {
         for (size_t i = 0; i < NPARAMS; i++) {
             // The standard deviation is off by almost exactly sqrt(2)
@@ -179,7 +222,7 @@ void py_random_patch(const int8_t desired_algo,
     srand(time(0));
     Unpacked_patch_t *upatch = (Unpacked_patch_t*)out_upatch;
     u8 algo = desired_algo;
-    if (algo < 0 || algo >= NALGOS) {
+    if (algo >= NALGOS) {
         algo = rand() % 0x1f;
     }
     make_random_patch(algo, means, stds, upatch);
@@ -207,18 +250,37 @@ void py_random_patch(const int8_t desired_algo,
 
 // Wrapper that calls load_patches_dir and calc_means_stds in succession,
 //  to be called from Python.
-void py_dir_to_stats(const char* dirname,
+// Split is a number 0 < split < 1 that can split the data into two parts,
+//  with abs(split) being the (approximate) fraction of patches that are kept.
+// If split_side is true the lower "split" fraction of tests is kept, if false
+//  the higher fraction is kept. If split <= 0 or split >= 1 it is ignored and
+//  the full dataset is used. I dont like the way we split but it's this or
+//  rewrite the entire architecture.
+void py_dir_to_stats(const char* dirname, const double split, 
+                     const _Bool lower_split, const uint64_t salt,
                      double means[NSTATS], double stds[NSTATS])
 {
-    Sysex_t *sysexes = NULL;
-    size_t nsysexes;
+    Packed_patch_t *patches = NULL;
+    size_t npatches;
 
-    sysexes = load_patches_dir(dirname, &nsysexes);
-    if (sysexes) {
-        calc_means_stds(sysexes, nsysexes, means, stds);
+    if (split <= 0. || split >= 1.) {
+        patches = load_patches_dir(dirname, 0, 0, salt, &npatches);
+    }
+    else {
+        uint64_t threshold = UINT64_MAX * split;
+        int8_t over_under = 1;
+        if (lower_split) {
+            over_under = -1;
+        }
+        patches = load_patches_dir(dirname, over_under, threshold, salt, &npatches);
+    }
+    
+    if (patches) {
+        calc_means_stds(patches, npatches, means, stds);
     }
 
-    free(sysexes);
+    printf("Npatches: %lu\n", npatches);
+    free(patches);
 }
 
 // Wrapper that calls make_sysex_1 and save_sysex in succession,

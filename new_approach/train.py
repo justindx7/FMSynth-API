@@ -218,7 +218,7 @@ def main():
     # )
    
 
-    dataset = RandDX7Dataset(
+    train_data = RandDX7Dataset(
        N_PATCHES,
        SAMPLE_RATE,
        "dataset",
@@ -226,19 +226,32 @@ def main():
        VALID_VELOCITIES[0],
        NOTE_ON_LEN,
        NOTE_OFF_LEN,
-       dx7_algorithm=ALGORITHM
+       dx7_algorithm=ALGORITHM,
+       split=0.7,
+       is_trainset=True
     )
-
+    validation_data = RandDX7Dataset(
+       N_PATCHES,
+       SAMPLE_RATE,
+       "dataset",
+       VALID_NOTES[0],
+       VALID_VELOCITIES[0],
+       NOTE_ON_LEN,
+       NOTE_OFF_LEN,
+       dx7_algorithm=ALGORITHM,
+       split=0.3,
+       is_trainset=False
+    )
     # Create training and validation split
-    n_train_examples = int(len(dataset) * 0.7)
-    n_valid_examples = len(dataset) - n_train_examples
-    train_data, validation_data = torch.utils.data.random_split(
-        dataset,
-        [n_train_examples, n_valid_examples],
-        generator=torch.Generator().manual_seed(RANDOM_SEED),
-    )
+    # n_train_examples = int(len(dataset) * 0.7)
+    # n_valid_examples = len(dataset) - n_train_examples
+    # train_data, validation_data = torch.utils.data.random_split(
+    #     dataset,
+    #     [n_train_examples, n_valid_examples],
+    #     generator=torch.Generator().manual_seed(RANDOM_SEED),
+    # )
     print(
-        f"dataset: {len(dataset)} items | train {len(train_data)} valid {len(validation_data)}"
+        f"dataset: {len(train_data+validation_data)} items | train {len(train_data)} valid {len(validation_data)}"
     )
 
     # Create training and validation data loaders

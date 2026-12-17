@@ -210,7 +210,7 @@ void unpack_patch(const Packed_patch_t *const in_patch, char out_name[NNAME],
 }
 
 // Calculate the checksum of the 4096 data bytes in sysex.
-u8 calc_checksum(const Sysex_t *sysex) {
+inline u8 calc_checksum(const Sysex_t *sysex) {
     u8 checksum = 0;
     const u8 *patches = (u8*)sysex->patches;
     for (size_t i = 0; i < NPATCHES*PATCH_NBYTES; i++) {

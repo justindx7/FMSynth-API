@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <dirent.h>
 #include <stdio.h>
-
+#include <stdbool.h>
 /*
  * Functions to take a list of 145 DX7 parameters and write them as a DX7 SYSEX file
  * tensor_to_bulk_patches is intended to be called from python
@@ -176,12 +176,21 @@ void save_sysex(const Sysex_t in_sysex, const char* filename);
 //  the DX7, or just 4096 bytes containing 32 consecutive DX7 patches.
 int read_sysex(const char* filename, Sysex_t *out_sysex);
 
+// Find the 32-bit hash of the 128-byte packed patch ppatch.
+// Uses a "salt" (not really a salt) as the start value of the hash.
+// Uses Jenkins' one_at_a_time hash algorithm.
+uint64_t hash_patch(const u8 ppatch[128], const uint64_t salt);
+
 // Returns a pointer to an array of nsysexes Sysex_t structs.
 // The structs will be filled with data from DX7 sysex files that exist in the
 //  directory dirname.
 // The array is malloc'd, the caller is respoinsible for freeing the array.
 // Returns NULL on failure.
-Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes);
+Packed_patch_t* load_patches_dir(const char* dirname, 
+                                 const int8_t split_over_under, 
+                                 const uint64_t threshold,
+                                 const uint64_t salt,
+                                 size_t *npatches);
 
 // Calculate the means and standard deviations of "nsysexes" sysex structs in
 //  the array "sysexes".
@@ -190,7 +199,7 @@ Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes);
 //  of (n_parameters * n_algorithms) doubles.
 // The mean and std are calculated using an old but efficient method,
 //  results are only accurate to a couple (decimal) digits.
-void calc_means_stds(const Sysex_t *sysexes, const size_t nsysexes,
+void calc_means_stds(const Packed_patch_t *patches, const size_t npatches,
                      double means[NSTATS], double stds[NSTATS]);
 
 // Fills out_patch with a random but plausible DX7 patch.
@@ -212,8 +221,9 @@ void py_save_patch(const u8 patch[NPARAMS], const char* filename,
 
 // Wrapper that calls load_patches_dir and calc_means_stds in succession,
 //  meant to be called from Python.
-void py_dir_to_stats(const char* dirname,
-                         double means[NSTATS], double stds[NSTATS]);
+void py_dir_to_stats(const char* dirname, const double split, 
+                     const _Bool lower_split, const uint64_t salt,
+                     double means[NSTATS], double stds[NSTATS]);
 
 // Wrapper for make_random_patch that randomizes algo with rand() and gives
 //  an array instead of a struct. Gives both an unpacked and packed version of
