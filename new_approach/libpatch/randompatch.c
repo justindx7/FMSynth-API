@@ -57,8 +57,8 @@ Packed_patch_t* load_patches_dir(const char* dirname,
     Packed_patch_t *patch;
     size_t np = 0;
     
-    char cwd[PATH_MAX]; 
-    getcwd(cwd, PATH_MAX);
+    // char cwd[PATH_MAX]; 
+    // getcwd(cwd, PATH_MAX);
     chdir(dirname);
     uint64_t phash;
     
@@ -89,7 +89,8 @@ Packed_patch_t* load_patches_dir(const char* dirname,
             }
         }
     }
-    chdir(cwd);
+    // chdir(cwd);
+    chdir("..");
 
     closedir(dir);
     *npatches = np;
