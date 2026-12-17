@@ -22,6 +22,7 @@ class RandDX7Dataset(data.Dataset):
         dx7_algorithm: int | None = None,
         split: float = 0.5,
         is_trainset: bool = False,
+        seed: int = 0
     ):
         """
         A dataset of DX7 patches. Extracts data from existing patches and used
@@ -45,7 +46,7 @@ class RandDX7Dataset(data.Dataset):
         self.note_on_len: int = note_on_len
         self.note_off_len: int = note_off_len
         
-        self.patchgen: PatchInterface = PatchInterface(dataset_dir, split, is_trainset)
+        self.patchgen: PatchInterface = PatchInterface(dataset_dir, split, is_trainset, seed)
         self.synth = DXSynth(sampling_frequency=sample_rate)
         self.ppatches: np.ndarray = np.zeros(
                         (npatches, self.patchgen.PATCH_NBYTES))

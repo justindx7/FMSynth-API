@@ -216,7 +216,8 @@ def main():
        NOTE_OFF_LEN,
        dx7_algorithm=ALGORITHM,
        split=0.7,
-       is_trainset=True
+       is_trainset=True,
+       seed=RANDOM_SEED
     )
     validation_data = RandDX7Dataset(
        N_PATCHES,
@@ -228,7 +229,8 @@ def main():
        NOTE_OFF_LEN,
        dx7_algorithm=ALGORITHM,
        split=0.3,
-       is_trainset=False
+       is_trainset=False,
+       seed=RANDOM_SEED
     )
     # Create training and validation split
     # n_train_examples = int(len(dataset) * 0.7)

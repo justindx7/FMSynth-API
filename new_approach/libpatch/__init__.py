@@ -28,7 +28,7 @@ class PatchInterface():
         is None a default name will be assigned.
     
     """
-    def __init__(self, dirname: str, split: float = 0.0, lower_split: bool = False) -> None:
+    def __init__(self, dirname: str, split: float = 0.0, lower_split: bool = False, seed: int = 0) -> None:
         self.NPARAMS = 145
         self.NALGOS = 32
         self.NSTATS = self.NPARAMS*self.NALGOS
@@ -53,7 +53,7 @@ class PatchInterface():
         makestats_cfunc = c_lib.py_dir_to_stats
         c_split = ctypes.c_double(split)
         c_lower_split = ctypes.c_bool(lower_split)
-        c_salt = ctypes.c_uint64(np.random.randint(2**64))
+        c_salt = ctypes.c_uint64(seed)
         makestats_cfunc(dirname_bytes, c_split, c_lower_split, c_salt,
                         self.means, self.stds)
 
