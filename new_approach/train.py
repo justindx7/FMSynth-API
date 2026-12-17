@@ -11,7 +11,7 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 from time import time
 # Training constants
 
-N_PATCHES = 100
+N_PATCHES = 1000
 N_EPOCH = 100
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
@@ -192,32 +192,32 @@ def main():
 
     # Load dataset
    
-    if False:
+    if True:
         train_data = RandDX7Dataset(
-        N_PATCHES,
-        SAMPLE_RATE,
-        "dataset",
-        VALID_NOTES[0],
-        VALID_VELOCITIES[0],
-        NOTE_ON_LEN,
-        NOTE_OFF_LEN,
-        dx7_algorithm=ALGORITHM,
-        split=0.7,
-        is_trainset=True,
-        seed=RANDOM_SEED
+            N_PATCHES,
+            SAMPLE_RATE,
+            "dataset",
+            VALID_NOTES[0],
+            VALID_VELOCITIES[0],
+            NOTE_ON_LEN,
+            NOTE_OFF_LEN,
+            dx7_algorithm=ALGORITHM,
+            split=0.7,
+            is_trainset=True,
+            seed=RANDOM_SEED
         )
         validation_data = RandDX7Dataset(
-        N_PATCHES,
-        SAMPLE_RATE,
-        "dataset",
-        VALID_NOTES[0],
-        VALID_VELOCITIES[0],
-        NOTE_ON_LEN,
-        NOTE_OFF_LEN,
-        dx7_algorithm=ALGORITHM,
-        split=0.3,
-        is_trainset=False,
-        seed=RANDOM_SEED
+            N_PATCHES,
+            SAMPLE_RATE,
+            "dataset",
+            VALID_NOTES[0],
+            VALID_VELOCITIES[0],
+            NOTE_ON_LEN,
+            NOTE_OFF_LEN,
+            dx7_algorithm=ALGORITHM,
+            split=0.3,
+            is_trainset=False,
+            seed=RANDOM_SEED
         )
     else:
     
