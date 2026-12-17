@@ -55,6 +55,7 @@ class PatchInterface():
 
         self.randpatch_cfunc: ctypes._NamedFuncPointer = c_lib.py_random_patch
         self.randpatch_cfunc.argtypes = [
+            ctypes.c_int8,
             (self.NSTATS*c_double), (self.NSTATS*c_double), 
             (self.PATCH_NBYTES*c_uint8), (self.NPARAMS*c_uint8)
         ]
@@ -65,14 +66,17 @@ class PatchInterface():
         ]
 
 
-    def randpatch(self) -> tuple[np.ndarray, np.ndarray]:
+    def randpatch(self, algo: int | None) -> tuple[np.ndarray, np.ndarray]:
         """
         Returns a plausible patch for the DX7. Both the packed 128 byte and the unpacked 145 byte 
-        representation are returned, respectively.
+        representation are returned, respectively. Returns only patches with algorithm algo if 0 <= algo <= 31.
+        Sets a random algorithm if algo is None, > 31, or < 0.
         """
         out_upatch = as_ctypes(np.zeros(self.NPARAMS, dtype=np.uint8))
         out_ppatch = as_ctypes(np.zeros(self.PATCH_NBYTES, dtype=np.uint8))
-        self.randpatch_cfunc(self.means, self.stds, out_ppatch, out_upatch)
+        if algo is None:
+            algo = -1 # Generates random patch in the C function. C doesn't have option types :(
+        self.randpatch_cfunc(algo, self.means, self.stds, out_ppatch, out_upatch)
         return as_array(out_ppatch), as_array(out_upatch)
 
 

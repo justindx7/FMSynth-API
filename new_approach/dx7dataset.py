@@ -18,7 +18,8 @@ class RandDX7Dataset(data.Dataset):
         velocity: int,
         note_on_len: int,
         note_off_len: int,
-        verbose: bool = True
+        verbose: bool = True,
+        dx7_algorithm: int | None = None,
     ):
         """
         A dataset of DX7 patches. Extracts data from existing patches and used
@@ -31,6 +32,7 @@ class RandDX7Dataset(data.Dataset):
         - velocity: the velocity of the output audio
         - note_on_len/note_off_len: not sure tbh what these do but the synth needs them
         - verbose: print a message saying "dataset initiated". or not.
+        - dx7_algorithm: the DX7 algorithm to be used. Will be set randomly if None.
         
         """
         
@@ -49,11 +51,12 @@ class RandDX7Dataset(data.Dataset):
                         (npatches, self.patchgen.NPARAMS))
         
         for i in range(npatches):
-            ppatch, upatch = self.patchgen.randpatch()
+            ppatch, upatch = self.patchgen.randpatch(dx7_algorithm)
             self.ppatches[i] = ppatch
             self.upatches[i] = upatch
         
-        print("Dataset initiated")
+        if verbose:
+            print("Dataset initiated")
     
     def __len__(self) -> int:
         return self.npatches

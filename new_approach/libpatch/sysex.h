@@ -219,7 +219,8 @@ void py_dir_to_stats(const char* dirname,
 //  an array instead of a struct. Gives both an unpacked and packed version of
 //  the patch in out_upatch and out_ppatch respectively.
 // Meant to be called from Python.
-void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
-                            u8 out_ppatch[PATCH_NBYTES], u8 out_upatch[NPARAMS]);
+void py_random_patch(const int8_t algo,
+                     const double means[NSTATS], const double stds[NSTATS], 
+                     u8 out_ppatch[PATCH_NBYTES], u8 out_upatch[NPARAMS]);
 
 #endif

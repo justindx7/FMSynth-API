@@ -170,13 +170,16 @@ void make_random_sysex(const double means[NSTATS], const double stds[NSTATS],
 // Wrapper for make_random_patch that randomizes algo with rand() and returns
 //  an array instead of a Unpacked_patch_t.
 // Intended to be called from Python.
-void py_random_patch(const double means[NSTATS], const double stds[NSTATS],
+void py_random_patch(const int8_t desired_algo,
+                     const double means[NSTATS], const double stds[NSTATS], 
                      u8 out_ppatch[PATCH_NBYTES], u8 out_upatch[NPARAMS])
 {
     srand(time(0));
-    const u8 algo = rand() % 0x1f;
     Unpacked_patch_t *upatch = (Unpacked_patch_t*)out_upatch;
-
+    u8 algo = desired_algo;
+    if (algo < 0 || algo >= NALGOS) {
+        algo = rand() % 0x1f;
+    }
     make_random_patch(algo, means, stds, upatch);
 
     for (size_t o = 0; o < NOSCILLATORS; o++) {
