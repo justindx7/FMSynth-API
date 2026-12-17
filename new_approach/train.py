@@ -197,6 +197,21 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
 def main():
 
     # Load dataset
+    # dataset = DXDataset(
+    #     SAMPLE_RATE,
+    #     "../ConvNext/dataset/collection.bin",
+    #     valid_notes=VALID_NOTES,
+    #     valid_velocities=VALID_VELOCITIES,
+    #     note_on_len=NOTE_ON_LEN,
+    #     note_off_len=NOTE_OFF_LEN,
+    #     subsample_ratio=SUBSAMPLE_RATIO,
+    #     # only patches that use only the ratio setting
+    #     filter_function=all_ratio,
+    #     # only single notes are produced
+    #     mode_probabilities=[1.0, 0.0, 0.0],
+    # )
+   
+
     dataset = RandDX7Dataset(
         N_PATCHES,
         SAMPLE_RATE,
