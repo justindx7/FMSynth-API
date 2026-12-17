@@ -191,55 +191,57 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
 def main():
 
     # Load dataset
-    # dataset = DXDataset(
-    #     SAMPLE_RATE,
-    #     "../ConvNext/dataset/collection.bin",
-    #     valid_notes=VALID_NOTES,
-    #     valid_velocities=VALID_VELOCITIES,
-    #     note_on_len=NOTE_ON_LEN,
-    #     note_off_len=NOTE_OFF_LEN,
-    #     subsample_ratio=SUBSAMPLE_RATIO,
-    #     # only patches that use only the ratio setting
-    #     filter_function=all_ratio,
-    #     # only single notes are produced
-    #     mode_probabilities=[1.0, 0.0, 0.0],
-    # )
    
-
-    train_data = RandDX7Dataset(
-       N_PATCHES,
-       SAMPLE_RATE,
-       "dataset",
-       VALID_NOTES[0],
-       VALID_VELOCITIES[0],
-       NOTE_ON_LEN,
-       NOTE_OFF_LEN,
-       dx7_algorithm=ALGORITHM,
-       split=0.7,
-       is_trainset=True,
-       seed=RANDOM_SEED
-    )
-    validation_data = RandDX7Dataset(
-       N_PATCHES,
-       SAMPLE_RATE,
-       "dataset",
-       VALID_NOTES[0],
-       VALID_VELOCITIES[0],
-       NOTE_ON_LEN,
-       NOTE_OFF_LEN,
-       dx7_algorithm=ALGORITHM,
-       split=0.3,
-       is_trainset=False,
-       seed=RANDOM_SEED
-    )
-    # Create training and validation split
-    # n_train_examples = int(len(dataset) * 0.7)
-    # n_valid_examples = len(dataset) - n_train_examples
-    # train_data, validation_data = torch.utils.data.random_split(
-    #     dataset,
-    #     [n_train_examples, n_valid_examples],
-    #     generator=torch.Generator().manual_seed(RANDOM_SEED),
-    # )
+    if False:
+        train_data = RandDX7Dataset(
+        N_PATCHES,
+        SAMPLE_RATE,
+        "dataset",
+        VALID_NOTES[0],
+        VALID_VELOCITIES[0],
+        NOTE_ON_LEN,
+        NOTE_OFF_LEN,
+        dx7_algorithm=ALGORITHM,
+        split=0.7,
+        is_trainset=True,
+        seed=RANDOM_SEED
+        )
+        validation_data = RandDX7Dataset(
+        N_PATCHES,
+        SAMPLE_RATE,
+        "dataset",
+        VALID_NOTES[0],
+        VALID_VELOCITIES[0],
+        NOTE_ON_LEN,
+        NOTE_OFF_LEN,
+        dx7_algorithm=ALGORITHM,
+        split=0.3,
+        is_trainset=False,
+        seed=RANDOM_SEED
+        )
+    else:
+    
+        # Create training and validation split
+        dataset = DXDataset(
+            SAMPLE_RATE,
+            "../ConvNext/dataset/collection.bin",
+            valid_notes=VALID_NOTES,
+            valid_velocities=VALID_VELOCITIES,
+            note_on_len=NOTE_ON_LEN,
+            note_off_len=NOTE_OFF_LEN,
+            subsample_ratio=SUBSAMPLE_RATIO,
+            # only patches that use only the ratio setting
+            filter_function=all_ratio,
+            # only single notes are produced
+            mode_probabilities=[1.0, 0.0, 0.0],
+        )
+        n_train_examples = int(len(dataset) * 0.7)
+        n_valid_examples = len(dataset) - n_train_examples
+        train_data, validation_data = torch.utils.data.random_split(
+            dataset,
+            [n_train_examples, n_valid_examples],
+            generator=torch.Generator().manual_seed(RANDOM_SEED),
+        )
     print(
         f"dataset: {len(train_data+validation_data)} items | train {len(train_data)} valid {len(validation_data)}"
     )
