@@ -15,6 +15,7 @@ Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes) {
 
     if (!(dir = opendir(dirname))) {
         fprintf(stderr, "Could not open directory %s\n", dirname);
+        *nsysexes = 0;
         return NULL;
     }
 
@@ -22,6 +23,7 @@ Sysex_t* load_patches_dir(const char* dirname, size_t *nsysexes) {
 
     if (n == 0) {
         fprintf(stderr, "Empty directory\n");
+        *nsysexes = 0;
         return NULL;
     }
 
@@ -212,7 +214,9 @@ void py_dir_to_stats(const char* dirname,
     size_t nsysexes;
 
     sysexes = load_patches_dir(dirname, &nsysexes);
-    calc_means_stds(sysexes, nsysexes, means, stds);
+    if (sysexes) {
+        calc_means_stds(sysexes, nsysexes, means, stds);
+    }
 
     free(sysexes);
 }

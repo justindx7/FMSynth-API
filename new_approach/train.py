@@ -11,7 +11,7 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 from time import time
 # Training constants
 
-N_PATCHES = 1000
+N_PATCHES = 10000
 N_EPOCH = 100
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
