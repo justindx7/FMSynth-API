@@ -142,7 +142,7 @@ class TransformerEncoder(nn.Module):
         )
 
     def forward(self, x):
-        x = x + self.abs_pos_emb # positional embeddings added to input like described in Understanding Deep learning book
+        # x = x + self.abs_pos_emb # positional embeddings added to input like described in Understanding Deep learning book
         x = self.norm(x)
         # dropout regularizer
         x = self.dropout(x)

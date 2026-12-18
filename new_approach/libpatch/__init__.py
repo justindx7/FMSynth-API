@@ -12,6 +12,14 @@ import numpy as np
 from numpy.ctypeslib import as_ctypes, as_array
 from ctypes import c_uint64, c_double, c_char_p, byref, c_uint8
 
+currentdir = os.getcwd()
+dir_path = os.path.dirname(os.path.realpath(__file__)) 
+os.chdir(dir_path)
+subprocess.run(["make", "install", "-j"], check=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+C_LIB = ctypes.CDLL("./libpatch.so")
+os.chdir(currentdir)
+
 class PatchInterface():
     """
     Interface for interacting with patch files
@@ -34,14 +42,6 @@ class PatchInterface():
         self.NSTATS = self.NPARAMS*self.NALGOS
         self.PATCH_NBYTES = 128
 
-        currentdir = os.getcwd()
-        dir_path = os.path.dirname(os.path.realpath(__file__)) 
-        os.chdir(dir_path)
-        subprocess.run(["make", "install", "-j"], check=True,
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        c_lib = ctypes.CDLL("./libpatch.so")
-        os.chdir(currentdir)
-
         self.means: ctypes.Array[c_double] = as_ctypes(
             np.zeros(self.NSTATS, dtype=np.double)
         )
@@ -50,24 +50,21 @@ class PatchInterface():
         )
         
         dirname_bytes = ctypes.create_string_buffer(dirname.encode("utf-8"))
-        makestats_cfunc = c_lib.py_dir_to_stats
+        makestats_cfunc = C_LIB.py_dir_to_stats
         c_split = ctypes.c_double(split)
         c_lower_split = ctypes.c_bool(lower_split)
         c_salt = ctypes.c_uint64(seed)
         makestats_cfunc(dirname_bytes, c_split, c_lower_split, c_salt,
                         self.means, self.stds)
 
-        self.randpatch_cfunc: ctypes._NamedFuncPointer = c_lib.py_random_patch
+        self.randpatch_cfunc: ctypes._NamedFuncPointer = C_LIB.py_random_patch
         self.randpatch_cfunc.argtypes = [
             ctypes.c_int8,
             (self.NSTATS*c_double), (self.NSTATS*c_double), 
             (self.PATCH_NBYTES*c_uint8), (self.NPARAMS*c_uint8)
         ]
 
-        self.savepatch_cfunc: ctypes._NamedFuncPointer = c_lib.py_save_patch
-        self.savepatch_cfunc.argtypes = [
-            (self.NPARAMS*c_uint8), c_char_p, c_char_p
-        ]
+
 
 
     def randpatch(self, algo: int | None) -> tuple[np.ndarray, np.ndarray]:
@@ -84,29 +81,36 @@ class PatchInterface():
         return as_array(out_ppatch), as_array(out_upatch)
 
 
-    def save_patch(self, patch: np.ndarray, filename: str,
-                   patchname: None | str = None) -> None:
+def save_patch(patch: np.ndarray | list, filename: str,
+                patchname: None | str = None) -> None:
 
-        """
-        Saves a patch to a sysex file. The saved patch will contain 32 duplicates of the same patch.
-        Parameters:
-            - patch: a numpy array of exactly 145 values representing the parameters in a DX7 patch.
-            - filename: the file to save the patch to.
-            - patchname: the name of the patch. If left as None, a default name will be assigned.
-            
-        """
+    """
+    Saves a patch to a sysex file. The saved patch will contain 32 duplicates of the same patch.
+    Parameters:
+        - patch: a numpy array of exactly 145 values representing the parameters in a DX7 patch.
+        - filename: the file to save the patch to.
+        - patchname: the name of the patch. If left as None, a default name will be assigned.
+        
+    """
+    
+    NPARAMS = 145
 
-        if len(patch) != self.NPARAMS:
-            print(f"Error saving patch: patch needs to have 145 values, got {len(patch)} instead.")
-            return
+    if len(patch) != NPARAMS:
+        print(f"Error saving patch: patch needs to have 145 values, got {len(patch)} instead.")
+        return
 
-        c_patch = as_ctypes(patch)
-        c_filename = ctypes.create_string_buffer(filename.encode("utf-8"))
-        if patchname is not None:
-            c_patchname = ctypes.create_string_buffer(filename.encode("utf-8"))
-        else:
-            c_patchname = None
+    c_patch = as_ctypes(np.array(patch, dtype=np.uint8))
+    c_filename = ctypes.create_string_buffer(filename.encode("utf-8"))
+    if patchname is not None:
+        c_patchname = ctypes.create_string_buffer(filename.encode("utf-8"))
+    else:
+        c_patchname = None
 
-        self.savepatch_cfunc(c_patch, c_filename, c_patchname)
+    savepatch_cfunc: ctypes._NamedFuncPointer = C_LIB.py_save_patch
+    savepatch_cfunc.argtypes = [
+        (NPARAMS*c_uint8), c_char_p, c_char_p
+    ]
+    
+    savepatch_cfunc(c_patch, c_filename, c_patchname)
 
 

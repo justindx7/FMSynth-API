@@ -32,12 +32,13 @@ SUBSAMPLE_RATIO = 0.1
 RANDOM_SEED = 1234
 
 # Setup torch accelerator device
-device = (
-    torch.accelerator.current_accelerator()
-    if torch.accelerator.is_available()
-    else torch.device("cpu")
-)
-print("Using ", device)
+# Put a bit weirdly in an if statement because otherwise it makes my IDE/language server freak out
+device: torch.device = torch.device("cpu")
+if torch.accelerator.is_available():
+    acc = torch.accelerator.current_accelerator()
+    if acc is not None:
+        device = acc
+print("Using device", device)
 
 
 USE_AMP = device.type == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False)
@@ -54,6 +55,8 @@ def remove_unused(patch_vector):
 
 def predict(model, x):
     with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=USE_AMP):
+        print(x)
+        print(x.shape)
         preds = model(x)
     return [p.float() for p in preds]
 
@@ -147,6 +150,8 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
             # input and output conversion to model input/ouput format
             y_batch = remove_unused(data["patch"].to(device, non_blocking=True))
             x_batch = data["audio"].to(device, non_blocking=True)
+
+            print(x_batch)
 
             # zero the parameter gradients
             optimizer.zero_grad(set_to_none=True)
