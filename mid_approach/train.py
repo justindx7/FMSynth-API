@@ -7,13 +7,13 @@ from torch.utils.data import DataLoader
 from dx7pytorch import DXDataset
 from dx7dataset import RandDX7Dataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
-
-from model import Audio2Spectrogram, KEEP_INDICES, N_OPERATORS
+import numpy as np
+from model import Audio2Spectrogram, PatchGenerator, KEEP_INDICES, N_OPERATORS
 from time import time
 # Training constants
 
-N_PATCHES = 10
-N_EPOCH = 100
+N_PATCHES = 100
+N_EPOCH = 1000
 SPLIT = 0.7
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
@@ -29,7 +29,7 @@ VALID_VELOCITIES = (100,)
 NOTE_ON_LEN = SAMPLE_RATE
 NOTE_OFF_LEN = SAMPLE_RATE
 SUBSAMPLE_RATIO = 0.1
-RANDOM_SEED = 1234
+RANDOM_SEED = np.random.randint(2**64-1, dtype=np.uint64)
 
 # Setup torch accelerator device
 # Put a bit weirdly in an if statement because otherwise it makes my IDE/language server freak out
@@ -128,7 +128,7 @@ def evaluate(model, dataloader, loss_fn):
     return average_loss, accuracy, head_acc
 
 
-def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
+def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, loss_fn):
     best_loss = float("inf")
 
     starttime = time()
@@ -146,14 +146,15 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
 
             # input and output conversion to model input/ouput format
             y_batch = remove_unused(data["patch"].to(device, non_blocking=True))
-            x_batch = data["audio"].to(device, non_blocking=True)
+            with torch.no_grad():  # Spectrogram conversion does not need gradients
+                x_batch = Audio2Spectrogram().to(device)(data["audio"].to(device, non_blocking=True))
 
             # zero the parameter gradients
             optimizer.zero_grad(set_to_none=True)
-
+            
             # forward pass and loss calculation with autocasting
-            # with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
-            preds = predict(model,x_batch)
+            preds = predict(model, x_batch)
+            
             loss = calc_mean_loss(preds, y_batch, loss_fn)
 
             # backpropagation
@@ -270,14 +271,16 @@ def main():
     )
 
     # Train the model with AdamW and CrossEntropyLoss
-    model = Audio2Spectrogram().to(device)
+    
+    audio_to_spec = Audio2Spectrogram().to(device)
+    model = PatchGenerator().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-4)
     loss_function = CrossEntropyLoss()
 
     # Start the training loop
     # TODO: add the scheduler like sound2synth
     train_loop(
-        model, train_loader, validation_loader, optimizer, loss_function
+        model, audio_to_spec, train_loader, validation_loader, optimizer, loss_function
     )
 
 

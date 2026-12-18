@@ -22,7 +22,7 @@ class RandDX7Dataset(data.Dataset):
         dx7_algorithm: int | None = None,
         split: float = 0.5,
         is_trainset: bool = False,
-        seed: int = 0
+        seed: np.uint64 = np.uint64(0)
     ):
         """
         A dataset of DX7 patches. Extracts data from existing patches and used
