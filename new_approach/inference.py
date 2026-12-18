@@ -144,7 +144,7 @@ def main():
     model.load_state_dict(torch.load(argv[2], weights_only=True, map_location=device))
 
     # Load the input audio sample
-    audio = load_audio(sys.argv[1]).to(device)[,:2*SAMPLE_RATE]
+    audio = load_audio(sys.argv[1]).to(device)[:,:2*SAMPLE_RATE]
 
     # Perform inference
     predictions = perform_inference(model, audio)
