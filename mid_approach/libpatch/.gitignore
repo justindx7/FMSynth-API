@@ -1,0 +1,5 @@
+*/*.syx
+*/*.SYX
+__pycache__
+__pycache__/*
+libpatch.so
