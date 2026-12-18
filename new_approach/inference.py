@@ -32,7 +32,9 @@ if torch.accelerator.is_available():
         device = acc
 print("Using device", device)
 
-USE_AMP = device.type == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False)
+USE_AMP = device.type == "cuda" and torch.cuda.is_bf16_supported(
+    including_emulation=False
+)
 if device.type == "cuda":
     torch.backends.cudnn.benchmark = True  # the input size never changes
     torch.set_float32_matmul_precision("high")  # TF32 for any remaining float32 matmuls
@@ -40,13 +42,9 @@ if device.type == "cuda":
 # torch.Size([1, 1, 255478])
 # torch.Size([64, 1, 32000])
 
+
 # Inference functions
-def predict(model, x):
-    with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=USE_AMP):
-        print(x)
-        print(x.shape)
-        preds = model(x)
-    return [p.float() for p in preds]
+
 
 # cite{https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt}
 # Note that there are actually 156 parameters listed here, one more than in
@@ -73,20 +71,19 @@ def convert_to_full_patch(pred_vector: list) -> list:
     return output
 
 
-def perform_inference(
-    model: Model, audio: torch.Tensor
-) -> list:
+def perform_inference(model: Model, audio: torch.Tensor) -> list:
     """Evaluate the current model on the validation set"""
     model.eval()
     with torch.no_grad():
         # input conversion to spectrogram
         x = audio.to(device).unsqueeze(0)  # make it batched
         # predict
-        # preds = model.forward(x)
-        preds = predict(model, x)
+        with torch.autocast(
+            device_type=device.type, dtype=torch.bfloat16, enabled=USE_AMP
+        ):
+            preds = [pred.float() for pred in model(x)]
         # convert to configuration classes
-        return [p.argmax(dim=1).item() for p in preds]
-        # TODO: show loss of configuration compared to original sample
+        return [pred.argmax(dim=1).item() for pred in preds]
 
 
 # Main inference interface
@@ -114,7 +111,8 @@ def load_audio(path: str) -> torch.Tensor:
             new_freq=SAMPLE_RATE,
         )
 
-    return audio.unsqueeze(0)  # make the input batched
+    # keep only the first two seconds
+    return audio[: 2 * SAMPLE_RATE].unsqueeze(0)  # make the input batched
 
 
 def main():
@@ -137,14 +135,13 @@ def main():
         sys.exit(1)
 
     # Load models onto the accelerator device
-    model = Model()
-    
-    # Load model weights from .pt file
+    model = Model().to(device)
 
+    # Load model weights from .pt file
     model.load_state_dict(torch.load(argv[2], weights_only=True, map_location=device))
 
     # Load the input audio sample
-    audio = load_audio(sys.argv[1]).to(device)[:2*SAMPLE_RATE]
+    audio = load_audio(sys.argv[1]).to(device)  # keep only first two seconds
 
     # Perform inference
     predictions = perform_inference(model, audio)
