@@ -17,10 +17,10 @@ SPLIT = 0.7
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
 ALGORITHM = 7
-N_WORKERS = 4  # default for low vram hardware
-# N_WORKERS = 8  # default for das6
-BATCH_SIZE = N_WORKERS * 2  # use for low vram hardware
-# BATCH_SIZE = 64  # default for das6
+# N_WORKERS = 4  # default for low vram hardware
+N_WORKERS = 8  # default for das6
+# BATCH_SIZE = N_WORKERS * 2  # use for low vram hardware
+BATCH_SIZE = 64  # default for das6
 
 SAMPLE_RATE = 16000  # 16kHz
 VALID_NOTES = (60,)
