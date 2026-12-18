@@ -18,6 +18,8 @@ class Audio2Spectrogram(nn.Module):
 
 N_OPERATORS = 6
 CONFIGS_PER_OPERATOR = 21
+
+
 def calc_config_indices_to_keep() -> list[int]:
     """Return a list of the DX7 config indices that the model predicts"""
     keep_indices = []
@@ -38,7 +40,6 @@ def calc_config_indices_to_keep() -> list[int]:
 
 
 KEEP_INDICES = calc_config_indices_to_keep()
-
 
 
 class OperatorHead(nn.Module):
@@ -75,8 +76,12 @@ class OperatorHead(nn.Module):
         return {name: head(x) for name, head in self.heads.items()}
 
 
-# LayerNorm over the channel dim for (B, C, T) conv outputs (transposes to (B, T, C) and back)
 class TransposedLayerNorm(nn.Module):
+    """
+    LayerNorm over the channel dim for (B, C, T) conv outputs
+    (transposes to (B, T, C) and back)
+    """
+
     def __init__(self, channels):
         super().__init__()
         self.ln = nn.LayerNorm(channels)
@@ -84,26 +89,28 @@ class TransposedLayerNorm(nn.Module):
     def forward(self, x):  # (B, C, T)
         return self.ln(x.transpose(1, 2)).transpose(1, 2)
 
-# idea from wav2vec 2.0 paper encoder that reduces the audio buffer to tokens
+
 class CNNEncoder(nn.Module):
+    """idea from wav2vec 2.0 paper encoder that reduces the audio buffer to tokens"""
+
     def __init__(self, n_samples=32000, channels=128):
         super().__init__()
-        self.channels = channels # amount of features per token
+        self.channels = channels  # amount of features per token
 
         layers = []
         in_channels = 1
 
-        kernel_widths = (10,3,3,3,3,2,2)
-        strides =  (5,2,2,2,2,2,2)
+        kernel_widths = (10, 3, 3, 3, 3, 2, 2)
+        strides = (5, 2, 2, 2, 2, 2, 2)
 
-        for kernel, stride in zip(kernel_widths , strides):
+        for kernel, stride in zip(kernel_widths, strides):
             layers += [
                 nn.Conv1d(in_channels, channels, kernel, stride=stride),
                 TransposedLayerNorm(channels),
                 nn.GELU(),
             ]
             in_channels = channels
-        
+
         self.convs = nn.Sequential(*layers)
         with torch.no_grad():
             self.n_tokens = self.convs(torch.zeros(1, 1, n_samples)).shape[-1]
@@ -113,15 +120,18 @@ class CNNEncoder(nn.Module):
             x = x.unsqueeze(1)
 
         # transpose it here then we get a token with a vector of features
-        return self.convs(x).transpose(1,2)
+        return self.convs(x).transpose(1, 2)
+
 
 class TransformerEncoder(nn.Module):
-    def __init__(self, d_model, n_tokens,n_heads=4, n_layers=4, dropout=0.1):
+    def __init__(self, d_model, n_tokens, n_heads=4, n_layers=4, dropout=0.1):
         super().__init__()
-        # we are using absolute positional encodings instead of relative because this was way easier to implement
+        # we are using absolute positional encodings
+        # instead of relative because this was way easier to implement
         # and we have a constant size of input (2sec of audio) so it should work fine.
-        # this parameter learns the positional encoding look at Understanding Deep Learning book  12.3.1
-        self.abs_pos_emb= nn.Parameter(torch.zeros(1, n_tokens, d_model))
+        # this parameter learns the positional encoding
+        # look at Understanding Deep Learning book  12.3.1
+        self.abs_pos_emb = nn.Parameter(torch.zeros(1, n_tokens, d_model))
         # init the pos embeddings with small random values like BERT
         nn.init.trunc_normal_(self.abs_pos_emb, std=0.02)
 
@@ -131,22 +141,26 @@ class TransformerEncoder(nn.Module):
         layer = nn.TransformerEncoderLayer(
             d_model=d_model,
             nhead=n_heads,
-            dim_feedforward = d_model * 4,
+            dim_feedforward=d_model * 4,
             dropout=dropout,
             activation="gelu",
             batch_first=True,
-            norm_first=False,  
+            norm_first=False,
         )
         self.layers = nn.TransformerEncoder(
             layer, num_layers=n_layers, enable_nested_tensor=False
         )
 
     def forward(self, x):
-        # x = x + self.abs_pos_emb # positional embeddings added to input like described in Understanding Deep learning book
+        # positional embeddings added to input
+        # like described in Understanding Deep learning book
+        x = x + self.abs_pos_emb
+
         x = self.norm(x)
         # dropout regularizer
         x = self.dropout(x)
         return self.layers(x)
+
 
 class TransformerBackbone(nn.Module):
     def __init__(self, n_samples=32000, n_heads=4, n_layers=2, dropout=0.1):
@@ -166,8 +180,8 @@ class TransformerBackbone(nn.Module):
     def forward(self, x):
         x = self.cnn(x)
         x = self.transformer(x)
-        return torch.cat([x.mean(1), x.amax(1)], dim=-1) 
-    
+        return torch.cat([x.mean(1), x.amax(1)], dim=-1)
+
 
 class Model(nn.Module):
     def __init__(self):
@@ -176,7 +190,7 @@ class Model(nn.Module):
         self.audio_to_spec = Audio2Spectrogram()
         # ConvNext backbone
         self.convnext_part = timm.create_model(
-            model_name="convnextv2_nano",
+            model_name="convnextv2_tiny",
             pretrained=False,
             in_chans=1,
             num_classes=0,
@@ -184,7 +198,7 @@ class Model(nn.Module):
         n_convnext_features: int = self.convnext_part.num_features
         # Transformer backbone that uses a CNN to "tokenize" the input audio buffer into smaller tokens than raw samples
         self.transformer_part = TransformerBackbone()
-        n_transformer_features = self.transformer_part.num_features 
+        n_transformer_features = self.transformer_part.num_features
 
         # MLP to combine features
         dropout = 0.1
@@ -196,7 +210,6 @@ class Model(nn.Module):
             nn.Linear(hidden, hidden),
             nn.GELU(),
         )
-
 
         # seperate output feature extraction layers
         n_ops = 6
@@ -211,7 +224,9 @@ class Model(nn.Module):
         spectrogram = self.audio_to_spec(audio_buffer)
         convnext_features = self.convnext_part(spectrogram)
         transformer_features = self.transformer_part(audio_buffer)
-        features = self.fusion(torch.cat([convnext_features, transformer_features], dim=-1))
+        features = self.fusion(
+            torch.cat([convnext_features, transformer_features], dim=-1)
+        )
 
         logits = [
             output for head in self.op_heads for output in head(features).values()
@@ -221,4 +236,3 @@ class Model(nn.Module):
         logits.append(self.feedback_head(features))
 
         return logits
-

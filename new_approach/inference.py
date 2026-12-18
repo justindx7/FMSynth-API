@@ -8,8 +8,6 @@ from typing import NoReturn
 import torch
 import torchaudio
 
-# CHANGED THIS TO USE A OTHER MODEL ARCHITECTURE TEMPORARY
-# from model import PatchGenerator, Audio2Spectrogram, KEEP_INDICES
 from model import Model, KEEP_INDICES
 from libpatch import save_patch
 
@@ -27,9 +25,9 @@ RANDOM_SEED = 1234
 # Put a bit weirdly in an if statement because otherwise it makes my IDE/language server freak out
 device: torch.device = torch.device("cpu")
 if torch.accelerator.is_available():
-    acc = torch.accelerator.current_accelerator()
-    if acc is not None:
-        device = acc
+    ACCELERATOR = torch.accelerator.current_accelerator()
+    if ACCELERATOR is not None:
+        device = ACCELERATOR
 print("Using device", device)
 
 USE_AMP = device.type == "cuda" and torch.cuda.is_bf16_supported(
@@ -39,12 +37,7 @@ if device.type == "cuda":
     torch.backends.cudnn.benchmark = True  # the input size never changes
     torch.set_float32_matmul_precision("high")  # TF32 for any remaining float32 matmuls
 
-# torch.Size([1, 1, 255478])
-# torch.Size([64, 1, 32000])
-
-
 # Inference functions
-
 
 # cite{https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt}
 # Note that there are actually 156 parameters listed here, one more than in
@@ -151,8 +144,7 @@ def main():
     print("Output patch:")
     print(patch)
 
-    # TODO: Save patch vector as .sysex file (1 voice dump??)
-    # tensor_to_bulk_patches(patch, "KEETJESOES", argv[3])
+    # Save patch vector as .sysex file (TODO: 1 voice dump??)
     save_patch(patch, argv[3])
 
 
