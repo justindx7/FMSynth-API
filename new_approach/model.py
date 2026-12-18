@@ -176,7 +176,7 @@ class Model(nn.Module):
         self.audio_to_spec = Audio2Spectrogram()
         # ConvNext backbone
         self.convnext_part = timm.create_model(
-            model_name="convnextv2_tiny",
+            model_name="convnextv2_nano",
             pretrained=False,
             in_chans=1,
             num_classes=0,
