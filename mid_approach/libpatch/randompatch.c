@@ -138,7 +138,7 @@ void calc_means_stds(const Packed_patch_t *patches, const size_t npatches,
             //  have an amazing accuracy
             // But it's fairly fast and good enough
             double temp = param_value - means[idx];
-            stds [idx] += (k*temp*temp / (k+1)) * 2;
+            stds [idx] += k*temp*temp / (k+1);
             means[idx] += temp / (k+1);
         }
     }

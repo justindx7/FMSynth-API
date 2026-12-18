@@ -11,7 +11,7 @@ from numpy.random import randint
 from numpy import uint64
 
 # Training constants
-N_PATCHES = 100
+N_PATCHES = 500
 N_EPOCH = 100
 SPLIT = 0.7
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
