@@ -1,5 +1,6 @@
 """PatchGenerator training loop"""
 
+import csv
 import torch
 from torch.nn import CrossEntropyLoss
 from torch.utils.data import DataLoader
@@ -124,6 +125,11 @@ def evaluate(model, converter, dataloader, loss_fn):
 
 def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, loss_fn):
     best_loss = float("inf")
+    metrics_path = "training_metrics.csv"
+    with open(metrics_path, "w", newline="") as metrics_file:
+        csv.writer(metrics_file).writerow(
+            ["epoch", "train_loss", "validation_loss", "train_accuracy", "validation_accuracy"]
+        )
 
     for epoch in range(N_EPOCH):
         model.train()
@@ -179,6 +185,10 @@ def train_loop(model, converter, train_dataloader, val_dataloader, optimizer, lo
         )
         print_accuracies(head_acc)
         print("-----------------------------------------------------------")
+        with open(metrics_path, "a", newline="") as metrics_file:
+            csv.writer(metrics_file).writerow(
+                [epoch, train_loss, validation_loss, train_accuracy, validation_accuracy]
+            )
 
 
 # Main training loop setup
