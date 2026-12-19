@@ -9,6 +9,7 @@ import torch
 import torchaudio
 
 from model import Model, KEEP_INDICES
+from train import ALGORITHM
 from libpatch import save_patch
 
 # Training constants
@@ -52,6 +53,7 @@ def convert_to_full_patch(pred_vector: list) -> list:
     total_n_of_params: int = 145  # we also omit names
     output: list = [0] * total_n_of_params
     output[126:134] = [99, 99, 99, 99, 50, 50, 50, 50]  # pitch EG: flat
+    output[134] = ALGORITHM  # algorithm
     output[136] = 1  # osc key sync
     output[144] = 24  # transpose C3
 
