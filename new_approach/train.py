@@ -24,7 +24,7 @@ ALGORITHM = 7
 # N_WORKERS = 4  # default for low vram hardware
 N_WORKERS = 8  # default for das6
 # BATCH_SIZE = 8  # use for low vram hardware
-BATCH_SIZE = 64  # default for das6
+BATCH_SIZE = 32  # default for das6
 
 SAMPLE_RATE = 16000  # 16kHz
 VALID_NOTES = (48, 60, 72)
@@ -301,7 +301,7 @@ def main():
 
     # Train the model with AdamW and CrossEntropyLoss
     model = Model().to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-5)
     loss_function = CDWCrossEntropy()
 
     # Start the training loop
