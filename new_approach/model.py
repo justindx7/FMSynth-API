@@ -33,8 +33,8 @@ def calc_config_indices_to_keep() -> list[int]:
         )  # coarse + fine + tune
 
     # also keep global configs for algorithm + feedback == [134:136]
-    # keep_indices.extend((134, 135)) we keep algo fixed
-    keep_indices.append(135)
+    keep_indices.extend((134, 135))
+    # keep_indices.append(135) #this is when algo is kept fixed
 
     return keep_indices
 
@@ -74,6 +74,86 @@ class OperatorHead(nn.Module):
     def forward(self, x):
         """Return a dictionary with the output of each operator predictor"""
         return {name: head(x) for name, head in self.heads.items()}
+
+
+class OperatorInteraction(nn.Module):
+    """
+    Creates operator-specific representations and allows operators
+    to exchange information through self-attention.
+
+    It takes a (input_batch_size, hidden_state_dimension) tensor
+    Then outputs operator_features and a next hidden_state
+        operator_features: (B, N_OPERATORS, hidden)
+        global_features:   (B, hidden)
+    """
+
+    def __init__(
+        self,
+        hidden: int,
+        n_operators: int = N_OPERATORS,
+        n_heads: int = 4,
+        n_layers: int = 2,
+        dropout: float = 0.1,
+    ):
+        super().__init__()
+
+        self.n_operators = n_operators
+
+        # Learned identity embeddings for each DX7 operator.
+        self.operator_embeddings = nn.Parameter(torch.empty(1, n_operators, hidden))
+
+        # A separate learned embedding for global parameters.
+        self.global_embedding = nn.Parameter(torch.empty(1, 1, hidden))
+
+        nn.init.normal_(self.operator_embeddings, std=0.02)
+        nn.init.normal_(self.global_embedding, std=0.02)
+
+        # Each token starts with the shared audio representation,
+        # augmented with its respective identity embedding.
+        layer = nn.TransformerEncoderLayer(
+            d_model=hidden,
+            nhead=n_heads,
+            dim_feedforward=hidden * 2,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+            norm_first=True,
+        )
+
+        self.transformer = nn.TransformerEncoder(
+            layer,
+            num_layers=n_layers,
+            enable_nested_tensor=False,
+        )
+
+        self.norm = nn.LayerNorm(hidden)
+
+    def forward(self, x):
+        batch_size = x.size(0)
+
+        # Generate six operator-specific tokens.
+        operator_tokens = x.unsqueeze(1) + self.operator_embeddings.expand(
+            batch_size, -1, -1
+        )
+
+        # Generate one global token for predicting global parameters.
+        global_token = x.unsqueeze(1) + self.global_embedding.expand(batch_size, -1, -1)
+
+        # Sequence layout:
+        # [GLOBAL, OP1, OP2, OP3, OP4, OP5, OP6]
+        tokens = torch.cat(
+            [global_token, operator_tokens],
+            dim=1,
+        )
+
+        # Allow all operators and the global token to exchange information.
+        tokens = self.transformer(tokens)
+        tokens = self.norm(tokens)
+
+        global_features = tokens[:, 0]
+        operator_features = tokens[:, 1:]
+
+        return operator_features, global_features
 
 
 class TransposedLayerNorm(nn.Module):
@@ -183,56 +263,157 @@ class TransformerBackbone(nn.Module):
         return torch.cat([x.mean(1), x.amax(1)], dim=-1)
 
 
+# class Model(nn.Module):
+#     def __init__(self):
+#         super().__init__()
+
+#         self.audio_to_spec = Audio2Spectrogram()
+#         # ConvNext backbone
+#         self.convnext_part = timm.create_model(
+#             model_name="convnextv2_tiny",
+#             pretrained=False,
+#             in_chans=1,
+#             num_classes=0,
+#         )
+#         n_convnext_features: int = self.convnext_part.num_features
+#         # Transformer backbone that uses a CNN to "tokenize" the input audio buffer into smaller tokens than raw samples
+#         self.transformer_part = TransformerBackbone()
+#         n_transformer_features = self.transformer_part.num_features
+
+#         # MLP to combine features
+#         dropout = 0.1
+#         hidden = 512
+#         self.fusion = nn.Sequential(
+#             nn.Linear(n_convnext_features + n_transformer_features, hidden),
+#             nn.GELU(),
+#             nn.Dropout(dropout),
+#             nn.Linear(hidden, hidden),
+#             nn.GELU(),
+#         )
+
+#         # seperate output feature extraction layers
+#         n_ops = 6
+#         self.op_heads = nn.ModuleList([OperatorHead(hidden) for _ in range(n_ops)])
+
+#         self.feedback_head = nn.Linear(hidden, 8)  # one of 8 feedback modes
+
+#     def forward(self, audio_buffer):
+#         if audio_buffer.dim() == 2:
+#             audio_buffer = audio_buffer.unsqueeze(1)
+
+#         spectrogram = self.audio_to_spec(audio_buffer)
+#         convnext_features = self.convnext_part(spectrogram)
+#         transformer_features = self.transformer_part(audio_buffer)
+#         features = self.fusion(
+#             torch.cat([convnext_features, transformer_features], dim=-1)
+#         )
+
+#         logits = [
+#             output for head in self.op_heads for output in head(features).values()
+#         ]
+
+#         # add algorithm and feedback output logits
+#         logits.append(self.feedback_head(features))
+
+#         return logits
+
+
 class Model(nn.Module):
     def __init__(self):
         super().__init__()
 
         self.audio_to_spec = Audio2Spectrogram()
-        # ConvNext backbone
+
+        # Spectrogram feature extractor.
         self.convnext_part = timm.create_model(
             model_name="convnextv2_tiny",
             pretrained=False,
             in_chans=1,
             num_classes=0,
         )
-        n_convnext_features: int = self.convnext_part.num_features
-        # Transformer backbone that uses a CNN to "tokenize" the input audio buffer into smaller tokens than raw samples
+
+        n_convnext_features = self.convnext_part.num_features
+
+        # Raw audio feature extractor.
         self.transformer_part = TransformerBackbone()
+
         n_transformer_features = self.transformer_part.num_features
 
-        # MLP to combine features
+        # Shared audio feature fusion.
         dropout = 0.1
         hidden = 512
+
         self.fusion = nn.Sequential(
-            nn.Linear(n_convnext_features + n_transformer_features, hidden),
+            nn.Linear(
+                n_convnext_features + n_transformer_features,
+                hidden,
+            ),
             nn.GELU(),
             nn.Dropout(dropout),
             nn.Linear(hidden, hidden),
             nn.GELU(),
         )
 
-        # seperate output feature extraction layers
-        n_ops = 6
-        self.op_heads = nn.ModuleList([OperatorHead(hidden) for _ in range(n_ops)])
+        # Operator-specific representations with cross-operator attention
+        self.operator_interaction = OperatorInteraction(
+            hidden=hidden,
+            n_operators=N_OPERATORS,
+            n_heads=4,
+            n_layers=2,
+            dropout=dropout,
+        )
 
-        self.feedback_head = nn.Linear(hidden, 8)  # one of 8 feedback modes
+        # Each operator retains its own prediction heads
+        self.op_heads = nn.ModuleList(
+            [OperatorHead(hidden) for _ in range(N_OPERATORS)]
+        )
+
+        # Global feedback prediction
+        # Combine the global token with the mean operator representation
+        self.algorithm_head = nn.Linear(hidden * 2, 32)
+        self.feedback_head = nn.Linear(hidden * 2, 8)
 
     def forward(self, audio_buffer):
         if audio_buffer.dim() == 2:
             audio_buffer = audio_buffer.unsqueeze(1)
 
+        # Extract spectrogram features
         spectrogram = self.audio_to_spec(audio_buffer)
         convnext_features = self.convnext_part(spectrogram)
+
+        # Extract raw audio features
         transformer_features = self.transformer_part(audio_buffer)
-        features = self.fusion(
-            torch.cat([convnext_features, transformer_features], dim=-1)
+
+        # Combine both feature representations
+        shared_features = self.fusion(
+            torch.cat(
+                [convnext_features, transformer_features],
+                dim=-1,
+            )
         )
 
-        logits = [
-            output for head in self.op_heads for output in head(features).values()
-        ]
+        # Generate contextualized operator and global representations
+        operator_features, global_features = self.operator_interaction(shared_features)
 
-        # add algorithm and feedback output logits
-        logits.append(self.feedback_head(features))
+        # Predict operator parameters
+        logits = []
+        for op_idx, head in enumerate(self.op_heads):
+            op_logits = head(operator_features[:, op_idx])
+            logits.extend(op_logits.values())
+
+        # Predict global parameters
+        pooled_operator_features = operator_features.mean(dim=1)
+
+        global_features = torch.cat(
+            [global_features, pooled_operator_features],
+            dim=-1,
+        )
+
+        algorithm_logits = self.algorithm_head(global_features)
+        feedback_logits = self.feedback_head(global_features)
+
+        # Preserve the existing operator output ordering.
+        logits.append(algorithm_logits)
+        logits.append(feedback_logits)
 
         return logits

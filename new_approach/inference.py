@@ -9,18 +9,12 @@ import torch
 import torchaudio
 
 from model import Model, KEEP_INDICES
-from train import ALGORITHM
+from train import SAMPLE_RATE, NOTE_ON_LEN, NOTE_OFF_LEN #, ALGORITHM
 from libpatch import save_patch
 
-# Training constants
+# inference constants
 
-SAMPLE_RATE = 16000  # sample rate
-VALID_NOTES = (60,)
-VALID_VELOCITIES = (100,)
-NOTE_ON_LEN = SAMPLE_RATE
-NOTE_OFF_LEN = SAMPLE_RATE
-SUBSAMPLE_RATIO = 0.1
-RANDOM_SEED = 1234
+TARGET_LENGTH = NOTE_ON_LEN + NOTE_OFF_LEN  # target length of sample
 
 # Setup torch accelerator device
 # Put a bit weirdly in an if statement because otherwise it makes my IDE/language server freak out
@@ -40,6 +34,7 @@ if device.type == "cuda":
 
 # Inference functions
 
+
 # cite{https://homepages.abdn.ac.uk/d.j.benson/pages/dx7/sysex-format.txt}
 # Note that there are actually 156 parameters listed here, one more than in
 # a single voice dump. The OPERATOR ON/OFF parameter is not stored with the
@@ -53,7 +48,7 @@ def convert_to_full_patch(pred_vector: list) -> list:
     total_n_of_params: int = 145  # we also omit names
     output: list = [0] * total_n_of_params
     output[126:134] = [99, 99, 99, 99, 50, 50, 50, 50]  # pitch EG: flat
-    output[134] = ALGORITHM  # algorithm
+    # output[134] = ALGORITHM  # algorithm
     output[136] = 1  # osc key sync
     output[144] = 24  # transpose C3
 
@@ -106,8 +101,16 @@ def load_audio(path: str) -> torch.Tensor:
             new_freq=SAMPLE_RATE,
         )
 
-    # keep only the first two seconds
-    return audio[: 2 * SAMPLE_RATE].unsqueeze(0)  # make the input batched
+    # cut or extend to two seconds
+    if audio.numel() < TARGET_LENGTH:
+        audio = torch.nn.functional.pad(
+            audio,
+            (0, (TARGET_LENGTH) - audio.numel()),
+        )
+    else:
+        audio = audio[:TARGET_LENGTH]
+
+    return audio.unsqueeze(0)  # make the input batched
 
 
 def main():

@@ -5,7 +5,10 @@ from time import time
 import torch
 from torch.utils.data import DataLoader
 from loss_functions import CDWCrossEntropy
-from dx7dataset import RandDX7Dataset
+# from dx7dataset import RandDX7Dataset
+from dx7pytorch import DXDataset
+from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
+
 
 from model import Model, KEEP_INDICES, N_OPERATORS
 
@@ -19,12 +22,12 @@ SPLIT = 0.7
 ALGORITHM = 7
 # N_WORKERS = 4  # default for low vram hardware
 N_WORKERS = 8  # default for das6
-# BATCH_SIZE = N_WORKERS * 2  # use for low vram hardware
+# BATCH_SIZE = 8  # use for low vram hardware
 BATCH_SIZE = 64  # default for das6
 
 SAMPLE_RATE = 16000  # 16kHz
-VALID_NOTES = (60,)
-VALID_VELOCITIES = (100,)
+VALID_NOTES = (48, 60, 72)
+VALID_VELOCITIES = (40, 80, 120)
 NOTE_ON_LEN = SAMPLE_RATE
 NOTE_OFF_LEN = SAMPLE_RATE
 SUBSAMPLE_RATIO = 0.1
@@ -210,31 +213,55 @@ def main():
 
     # Load dataset
     # TODO: why don't we create a big batch and then split afterwards?
-    train_data = RandDX7Dataset(
-        int(N_PATCHES * SPLIT),
+    # train_data = RandDX7Dataset(
+    #     int(N_PATCHES * SPLIT),
+    #     SAMPLE_RATE,
+    #     "dataset",
+    #     VALID_NOTES[0],
+    #     VALID_VELOCITIES[0],
+    #     NOTE_ON_LEN,
+    #     NOTE_OFF_LEN,
+    #     dx7_algorithm=ALGORITHM,
+    #     split=SPLIT,
+    #     is_trainset=True,
+    #     seed=RANDOM_SEED,
+    # )
+    # validation_data = RandDX7Dataset(
+    #     int(N_PATCHES * (1 - SPLIT)),
+    #     SAMPLE_RATE,
+    #     "dataset",
+    #     VALID_NOTES[0],
+    #     VALID_VELOCITIES[0],
+    #     NOTE_ON_LEN,
+    #     NOTE_OFF_LEN,
+    #     dx7_algorithm=ALGORITHM,
+    #     split=1 - SPLIT,
+    #     is_trainset=False,
+    #     seed=RANDOM_SEED,
+    # )
+
+    # Load dataset
+    dataset = DXDataset(
         SAMPLE_RATE,
-        "dataset",
-        VALID_NOTES[0],
-        VALID_VELOCITIES[0],
-        NOTE_ON_LEN,
-        NOTE_OFF_LEN,
-        dx7_algorithm=ALGORITHM,
-        split=SPLIT,
-        is_trainset=True,
-        seed=RANDOM_SEED,
+        "../ConvNext/dataset/collection.bin",
+        valid_notes=VALID_NOTES,
+        valid_velocities=VALID_VELOCITIES,
+        note_on_len=NOTE_ON_LEN,
+        note_off_len=NOTE_OFF_LEN,
+        subsample_ratio=SUBSAMPLE_RATIO,
+        # only patches that use only the ratio setting
+        filter_function=all_ratio,
+        # only single notes are produced
+        mode_probabilities=[1.0, 0.0, 0.0],
     )
-    validation_data = RandDX7Dataset(
-        int(N_PATCHES * (1 - SPLIT)),
-        SAMPLE_RATE,
-        "dataset",
-        VALID_NOTES[0],
-        VALID_VELOCITIES[0],
-        NOTE_ON_LEN,
-        NOTE_OFF_LEN,
-        dx7_algorithm=ALGORITHM,
-        split=1 - SPLIT,
-        is_trainset=False,
-        seed=RANDOM_SEED,
+
+    # Create training and validation split
+    n_train_examples = int(len(dataset) * SPLIT)
+    n_valid_examples = len(dataset) - n_train_examples
+    train_data, validation_data = torch.utils.data.random_split(
+        dataset,
+        [n_train_examples, n_valid_examples],
+        generator=torch.Generator().manual_seed(RANDOM_SEED),
     )
 
     print(
