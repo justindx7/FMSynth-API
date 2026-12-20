@@ -16,12 +16,12 @@ from model import Model, KEEP_INDICES, N_OPERATORS
 
 # Training constants
 
-N_PATCHES = 100000
+N_PATCHES = 200000
 N_EPOCH = 99999  # lmao
 SPLIT = 0.7
 # NOTE: we use an algo from 0 to 31. On the DX7 UI it's
 # written 1-32, but in patches it's stored as 0-31
-ALGORITHM = 7
+ALGORITHM = 4
 # N_WORKERS = 4  # default for low vram hardware
 N_WORKERS = 8  # default for das6
 # BATCH_SIZE = 8  # use for low vram hardware
