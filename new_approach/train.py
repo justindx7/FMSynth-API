@@ -87,7 +87,7 @@ def print_accuracies(acc_arr):
         vals = acc_arr[op * N_PARAMS : (op + 1) * N_PARAMS]
         parts = [f"{name} {v:.2f}" for name, v in zip(OPERATOR_PARAM_ORDER, vals)]
         print(f"Op{op + 1}: " + " | ".join(parts))
-    print(f"Global: alg fb {acc_arr[-2]:.2f} | fb {acc_arr[-1]:.2f}")
+    print(f"Global: alg {acc_arr[-2]:.2f} | fb {acc_arr[-1]:.2f}")
 
 
 def calc_accuracy_mean(pred, y):
