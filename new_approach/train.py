@@ -144,7 +144,7 @@ def evaluate(model, dataloader, loss_fn):
 
 def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn, scheduler):
     best_loss = float("inf")
-    metrics_path = "training_metrics_new_dataset.csv"
+    metrics_path = "training_metrics.csv"
     with open(metrics_path, "w", newline="", encoding="utf-8") as metrics_file:
         csv.writer(metrics_file).writerow(
             [
@@ -208,7 +208,7 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn, sche
         # save model weights oon improvement
         if validation_loss < best_loss:
             best_loss = validation_loss
-            torch.save(model.state_dict(), "best_model_new_dataset.pt")
+            torch.save(model.state_dict(), "best_model.pt")
 
         # print statistics
         print(f"-----------------------EPOCH: {epoch}-----------------------")
@@ -320,7 +320,7 @@ def main():
 
     # Train the model with AdamW and CrossEntropyLoss
     model = Model().to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-5)
+    optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=1e-4)
     loss_function = CDWCrossEntropy()
 
     # initialize scheduler
