@@ -7,8 +7,8 @@ import torch
 from torch.utils.data import DataLoader
 from loss_functions import CDWCrossEntropy
 
-# from dx7dataset import RandDX7Dataset
-from dx7pytorch import DXDataset
+from dx7dataset import RandDX7Dataset
+# from dx7pytorch import DXDataset
 from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 
 
