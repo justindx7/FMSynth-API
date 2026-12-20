@@ -158,6 +158,7 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn, sche
 
     starttime = time()
     prevtime = time()
+    print(f"Pre-processing done at {starttime}s")
     for epoch in range(N_EPOCH):
         model.train()
 
