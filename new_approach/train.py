@@ -51,6 +51,8 @@ OPERATOR_PARAM_ORDER = [
 ]
 N_PARAMS = len(OPERATOR_PARAM_ORDER)
 
+TIME_START = time()
+
 # Setup torch accelerator device
 # Put a bit weirdly in an if statement because otherwise it makes my IDE/language server freak out
 device: torch.device = torch.device("cpu")
@@ -158,7 +160,7 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn, sche
 
     starttime = time()
     prevtime = time()
-    print(f"Pre-processing done at {starttime}s")
+    print(f"Pre-processing done at {starttime-TIME_START}s")
     for epoch in range(N_EPOCH):
         model.train()
 
