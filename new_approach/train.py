@@ -6,9 +6,9 @@ from time import time
 import torch
 from torch.utils.data import DataLoader
 from loss_functions import CDWCrossEntropy
-# from dx7dataset import RandDX7Dataset
-from dx7pytorch import DXDataset
-from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
+from dx7dataset import RandDX7Dataset
+# from dx7pytorch import DXDataset
+# from dx7pytorch.filters import filter_operator_frequencies_are_ratio as all_ratio
 
 
 from model import Model, KEEP_INDICES, N_OPERATORS
@@ -143,7 +143,7 @@ def evaluate(model, dataloader, loss_fn):
 
 def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
     best_loss = float("inf")
-    metrics_path = "training_metrics.csv"
+    metrics_path = "training_metrics_new_dataset.csv"
     with open(metrics_path, "w", newline="") as metrics_file:
         csv.writer(metrics_file).writerow(
             ["epoch", "train_loss", "validation_loss", "train_accuracy", "validation_accuracy"]
@@ -197,7 +197,7 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
 
         if validation_loss < best_loss:
             best_loss = validation_loss
-            torch.save(model.state_dict(), "best_model.pt")
+            torch.save(model.state_dict(), "best_model_new_dataset.pt")
 
         print(f"-----------------------EPOCH: {epoch}-----------------------")
         print(
@@ -223,56 +223,56 @@ def main():
 
     # Load dataset
     # TODO: why don't we create a big batch and then split afterwards?
-    # train_data = RandDX7Dataset(
-    #     int(N_PATCHES * SPLIT),
-    #     SAMPLE_RATE,
-    #     "dataset",
-    #     VALID_NOTES[0],
-    #     VALID_VELOCITIES[0],
-    #     NOTE_ON_LEN,
-    #     NOTE_OFF_LEN,
-    #     dx7_algorithm=ALGORITHM,
-    #     split=SPLIT,
-    #     is_trainset=True,
-    #     seed=RANDOM_SEED,
-    # )
-    # validation_data = RandDX7Dataset(
-    #     int(N_PATCHES * (1 - SPLIT)),
-    #     SAMPLE_RATE,
-    #     "dataset",
-    #     VALID_NOTES[0],
-    #     VALID_VELOCITIES[0],
-    #     NOTE_ON_LEN,
-    #     NOTE_OFF_LEN,
-    #     dx7_algorithm=ALGORITHM,
-    #     split=1 - SPLIT,
-    #     is_trainset=False,
-    #     seed=RANDOM_SEED,
-    # )
+    train_data = RandDX7Dataset(
+        int(N_PATCHES * SPLIT),
+        SAMPLE_RATE,
+        "dataset",
+        VALID_NOTES[0],
+        VALID_VELOCITIES[0],
+        NOTE_ON_LEN,
+        NOTE_OFF_LEN,
+        dx7_algorithm=ALGORITHM,
+        split=SPLIT,
+        is_trainset=True,
+        seed=RANDOM_SEED,
+    )
+    validation_data = RandDX7Dataset(
+        int(N_PATCHES * (1 - SPLIT)),
+        SAMPLE_RATE,
+        "dataset",
+        VALID_NOTES[0],
+        VALID_VELOCITIES[0],
+        NOTE_ON_LEN,
+        NOTE_OFF_LEN,
+        dx7_algorithm=ALGORITHM,
+        split=1 - SPLIT,
+        is_trainset=False,
+        seed=RANDOM_SEED,
+    )
 
     # Load dataset
-    dataset = DXDataset(
-        SAMPLE_RATE,
-        "../ConvNext/dataset/collection.bin",
-        valid_notes=VALID_NOTES,
-        valid_velocities=VALID_VELOCITIES,
-        note_on_len=NOTE_ON_LEN,
-        note_off_len=NOTE_OFF_LEN,
-        subsample_ratio=SUBSAMPLE_RATIO,
-        # only patches that use only the ratio setting
-        filter_function=all_ratio,
-        # only single notes are produced
-        mode_probabilities=[1.0, 0.0, 0.0],
-    )
+    #dataset = DXDataset(
+    #    SAMPLE_RATE,
+    #    "../ConvNext/dataset/collection.bin",
+    #    valid_notes=VALID_NOTES,
+    #    valid_velocities=VALID_VELOCITIES,
+    #    note_on_len=NOTE_ON_LEN,
+    #    note_off_len=NOTE_OFF_LEN,
+    #    subsample_ratio=SUBSAMPLE_RATIO,
+    #    # only patches that use only the ratio setting
+    #    filter_function=all_ratio,
+    #    # only single notes are produced
+    #    mode_probabilities=[1.0, 0.0, 0.0],
+    #)
 
     # Create training and validation split
-    n_train_examples = int(len(dataset) * SPLIT)
-    n_valid_examples = len(dataset) - n_train_examples
-    train_data, validation_data = torch.utils.data.random_split(
-        dataset,
-        [n_train_examples, n_valid_examples],
-        generator=torch.Generator().manual_seed(RANDOM_SEED),
-    )
+    #n_train_examples = int(len(dataset) * SPLIT)
+    #n_valid_examples = len(dataset) - n_train_examples
+    #train_data, validation_data = torch.utils.data.random_split(
+    #    dataset,
+    #    [n_train_examples, n_valid_examples],
+    #    generator=torch.Generator().manual_seed(RANDOM_SEED),
+    #)
 
     print(
         f"dataset: {len(train_data+validation_data)} items | train {len(train_data)} valid {len(validation_data)}"
