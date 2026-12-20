@@ -199,7 +199,7 @@ def main():
     # Load dataset
     dataset = DXDataset(
         SAMPLE_RATE,
-        "./dataset/collection.bin",
+        "./dataset/collection_dedupe.bin",
         valid_notes=VALID_NOTES,
         valid_velocities=VALID_VELOCITIES,
         note_on_len=NOTE_ON_LEN,
