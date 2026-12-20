@@ -142,7 +142,7 @@ def evaluate(model, dataloader, loss_fn):
     return average_loss, accuracy, head_acc
 
 
-def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
+def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn, scheduler):
     best_loss = float("inf")
     metrics_path = "training_metrics_new_dataset.csv"
     with open(metrics_path, "w", newline="", encoding="utf-8") as metrics_file:
@@ -202,10 +202,15 @@ def train_loop(model, train_dataloader, val_dataloader, optimizer, loss_fn):
             model, val_dataloader, loss_fn
         )
 
+        # improve the learning rate when no progress is made
+        scheduler.step(validation_loss)
+
+        # save model weights oon improvement
         if validation_loss < best_loss:
             best_loss = validation_loss
             torch.save(model.state_dict(), "best_model_new_dataset.pt")
 
+        # print statistics
         print(f"-----------------------EPOCH: {epoch}-----------------------")
         print(
             f"train loss:    {train_loss},      train accuracy:      {train_accuracy}"
@@ -318,9 +323,19 @@ def main():
     optimizer = torch.optim.AdamW(model.parameters(), weight_decay=1e-4, lr=2e-5)
     loss_function = CDWCrossEntropy()
 
+    # initialize scheduler
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer,
+        mode="min",
+        factor=0.5,
+        patience=5,
+        threshold=1e-4,
+        min_lr=1e-7,
+        cooldown=2,
+    )
+
     # Start the training loop
-    # TODO: add the scheduler like sound2synth
-    train_loop(model, train_loader, validation_loader, optimizer, loss_function)
+    train_loop(model, train_loader, validation_loader, optimizer, loss_function, scheduler)
 
 
 if __name__ == "__main__":
