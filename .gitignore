@@ -4,6 +4,10 @@
 # Prerequisites
 *.d
 
+# CSV and PNGs
+*.csv
+*.png
+
 # Compiled Object files
 *.slo
 *.lo
