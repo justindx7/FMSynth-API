@@ -10,15 +10,19 @@
 
     <header>
         <h1>
-            <a href="best_model.pt" download>Download model</a>
+            <a href="https://drive.google.com/file/d/1JikNaMSYdIL_7gPt7XHCvT1rU8d9Gcgu/view?usp=drive_link" download>Download model</a>
         </h1>
     </header>
-
     <main>
         <div class="columns">
-
             <section>
                 <h2>Original Audio</h2>
+                <div class="audio-item">
+                    <h3>Pluck</h3>
+                    <audio controls>
+                        <source src="audio/input/input_PLUCK.wav" type="audio/wav">
+                    </audio>
+                </div>
 
                 <div class="audio-item">
                     <h3>Bass</h3>
@@ -49,13 +53,6 @@
                 </div>
 
                 <div class="audio-item">
-                    <h3>Pluck</h3>
-                    <audio controls>
-                        <source src="audio/input/input_PLUCK.wav" type="audio/wav">
-                    </audio>
-                </div>
-
-                <div class="audio-item">
                     <h3>String</h3>
                     <audio controls>
                         <source src="audio/input/input_String.wav" type="audio/wav">
@@ -71,60 +68,14 @@
             </section>
 
             <section>
-                <h2>FMSync First Model</h2>
-
-                <div class="audio-item">
-                    <h3>Bass</h3>
-                    <audio controls>
-                        <source src="audio/output_first_model/old_out_bass_normalized.wav" type="audio/wav">
-                    </audio>
-                </div>
-
-                <div class="audio-item">
-                    <h3>Bell</h3>
-                    <audio controls>
-                        <source src="audio/output_first_model/old_out_bell_normalized.wav" type="audio/wav">
-                    </audio>
-                </div>
-
-                <div class="audio-item">
-                    <h3>Keys</h3>
-                    <audio controls>
-                        <source src="audio/output_first_model/old_out_keys_normalized.wav" type="audio/wav">
-                    </audio>
-                </div>
-
-                <div class="audio-item">
-                    <h3>Noise</h3>
-                    <audio controls>
-                        <source src="audio/output_first_model/old_out_noise_normalized.wav" type="audio/wav">
-                    </audio>
-                </div>
+                <h2>FMSync Second Approach</h2>
 
                 <div class="audio-item">
                     <h3>Pluck</h3>
                     <audio controls>
-                        <source src="audio/output_first_model/old_out_pluck_normalized.wav" type="audio/wav">
+                        <source src="audio/output_second_model/out_pluck.wav" type="audio/wav">
                     </audio>
                 </div>
-
-                <div class="audio-item">
-                    <h3>String</h3>
-                    <audio controls>
-                        <source src="audio/output_first_model/old_out_string_normalized.wav" type="audio/wav">
-                    </audio>
-                </div>
-
-                <div class="audio-item">
-                    <h3>String 2</h3>
-                    <audio controls>
-                        <source src="audio/output_first_model/old_out_string2_normalized.wav" type="audio/wav">
-                    </audio>
-                </div>
-            </section>
-
-            <section>
-                <h2>FMSync Second Model</h2>
 
                 <div class="audio-item">
                     <h3>Bass</h3>
@@ -155,13 +106,6 @@
                 </div>
 
                 <div class="audio-item">
-                    <h3>Pluck</h3>
-                    <audio controls>
-                        <source src="audio/output_second_model/out_pluck.wav" type="audio/wav">
-                    </audio>
-                </div>
-
-                <div class="audio-item">
                     <h3>String</h3>
                     <audio controls>
                         <source src="audio/output_second_model/out_string.wav" type="audio/wav">
@@ -176,8 +120,63 @@
                 </div>
             </section>
 
+            <section>
+                <h2>FMSync First Approach</h2>
+
+                <div class="audio-item">
+                    <h3>Pluck</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_pluck_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+
+                <div class="audio-item">
+                    <h3>Bass</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_bass_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+
+                <div class="audio-item">
+                    <h3>Bell</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_bell_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+
+                <div class="audio-item">
+                    <h3>Keys</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_keys_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+
+                <div class="audio-item">
+                    <h3>Noise</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_noise_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+
+                <div class="audio-item">
+                    <h3>String</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_string_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+                <div class="audio-item">
+                    <h3>String 2</h3>
+                    <audio controls>
+                        <source src="audio/output_first_model/old_out_string2_normalized.wav" type="audio/wav">
+                    </audio>
+                </div>
+            </section>
         </div>
     </main>
-
-</body>
-</html>
+    <section class="demo-section">
+        <h2>Demo Video</h2>
+        <iframe class="demo" src="https://www.youtube.com/embed/VIDEO_ID"
+        title="Demo video" style="border: 0" allowfullscreen></iframe>
+    </section>
+    </body>
+    </html>
