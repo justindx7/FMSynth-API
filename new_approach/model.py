@@ -99,17 +99,17 @@ class OperatorInteraction(nn.Module):
 
         self.n_operators = n_operators
 
-        # Learned identity embeddings for each DX7 operator.
+        # Learned identity embeddings for each DX7 operator
         self.operator_embeddings = nn.Parameter(torch.empty(1, n_operators, hidden))
 
-        # A separate learned embedding for global parameters.
+        # A separate learned embedding for global parameters
         self.global_embedding = nn.Parameter(torch.empty(1, 1, hidden))
 
         nn.init.normal_(self.operator_embeddings, std=0.02)
         nn.init.normal_(self.global_embedding, std=0.02)
 
         # Each token starts with the shared audio representation,
-        # augmented with its respective identity embedding.
+        # augmented with its respective identity embedding
         layer = nn.TransformerEncoderLayer(
             d_model=hidden,
             nhead=n_heads,
@@ -131,12 +131,12 @@ class OperatorInteraction(nn.Module):
     def forward(self, x):
         batch_size = x.size(0)
 
-        # Generate six operator-specific tokens.
+        # Generate six operator-specific tokens
         operator_tokens = x.unsqueeze(1) + self.operator_embeddings.expand(
             batch_size, -1, -1
         )
 
-        # Generate one global token for predicting global parameters.
+        # Generate one global token for predicting global parameters
         global_token = x.unsqueeze(1) + self.global_embedding.expand(batch_size, -1, -1)
 
         # Sequence layout:
@@ -146,7 +146,7 @@ class OperatorInteraction(nn.Module):
             dim=1,
         )
 
-        # Allow all operators and the global token to exchange information.
+        # Allow all operators and the global token to exchange information
         tokens = self.transformer(tokens)
         tokens = self.norm(tokens)
 
@@ -263,68 +263,13 @@ class TransformerBackbone(nn.Module):
         return torch.cat([x.mean(1), x.amax(1)], dim=-1)
 
 
-# class Model(nn.Module):
-#     def __init__(self):
-#         super().__init__()
-
-#         self.audio_to_spec = Audio2Spectrogram()
-#         # ConvNext backbone
-#         self.convnext_part = timm.create_model(
-#             model_name="convnextv2_tiny",
-#             pretrained=False,
-#             in_chans=1,
-#             num_classes=0,
-#         )
-#         n_convnext_features: int = self.convnext_part.num_features
-#         # Transformer backbone that uses a CNN to "tokenize" the input audio buffer into smaller tokens than raw samples
-#         self.transformer_part = TransformerBackbone()
-#         n_transformer_features = self.transformer_part.num_features
-
-#         # MLP to combine features
-#         dropout = 0.1
-#         hidden = 512
-#         self.fusion = nn.Sequential(
-#             nn.Linear(n_convnext_features + n_transformer_features, hidden),
-#             nn.GELU(),
-#             nn.Dropout(dropout),
-#             nn.Linear(hidden, hidden),
-#             nn.GELU(),
-#         )
-
-#         # seperate output feature extraction layers
-#         n_ops = 6
-#         self.op_heads = nn.ModuleList([OperatorHead(hidden) for _ in range(n_ops)])
-
-#         self.feedback_head = nn.Linear(hidden, 8)  # one of 8 feedback modes
-
-#     def forward(self, audio_buffer):
-#         if audio_buffer.dim() == 2:
-#             audio_buffer = audio_buffer.unsqueeze(1)
-
-#         spectrogram = self.audio_to_spec(audio_buffer)
-#         convnext_features = self.convnext_part(spectrogram)
-#         transformer_features = self.transformer_part(audio_buffer)
-#         features = self.fusion(
-#             torch.cat([convnext_features, transformer_features], dim=-1)
-#         )
-
-#         logits = [
-#             output for head in self.op_heads for output in head(features).values()
-#         ]
-
-#         # add algorithm and feedback output logits
-#         logits.append(self.feedback_head(features))
-
-#         return logits
-
-
 class Model(nn.Module):
     def __init__(self):
         super().__init__()
 
         self.audio_to_spec = Audio2Spectrogram()
 
-        # Spectrogram feature extractor.
+        # Spectrogram feature extractor
         self.convnext_part = timm.create_model(
             model_name="convnextv2_tiny",
             pretrained=False,
@@ -334,12 +279,12 @@ class Model(nn.Module):
 
         n_convnext_features = self.convnext_part.num_features
 
-        # Raw audio feature extractor.
+        # Raw audio feature extractor
         self.transformer_part = TransformerBackbone()
 
         n_transformer_features = self.transformer_part.num_features
 
-        # Shared audio feature fusion.
+        # Shared audio feature fusion
         dropout = 0.1
         hidden = 512
 
@@ -412,7 +357,7 @@ class Model(nn.Module):
         algorithm_logits = self.algorithm_head(global_features)
         feedback_logits = self.feedback_head(global_features)
 
-        # Preserve the existing operator output ordering.
+        # Preserve the existing operator output ordering
         logits.append(algorithm_logits)
         logits.append(feedback_logits)
 
