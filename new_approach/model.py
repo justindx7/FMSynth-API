@@ -326,7 +326,7 @@ class Model(nn.Module):
 
         # Spectrogram feature extractor.
         self.convnext_part = timm.create_model(
-            model_name="convnextv2_nano",
+            model_name="convnextv2_tiny",
             pretrained=False,
             in_chans=1,
             num_classes=0,
