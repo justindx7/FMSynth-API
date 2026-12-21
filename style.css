@@ -74,3 +74,9 @@ audio {
         padding: 20px 24px;
     }
 }
+
+@media (min-width: 651px) {
+    .columns {
+        grid-template-columns: 1fr 1fr 1fr;
+    }
+}
