@@ -245,7 +245,7 @@ class TransformerEncoder(nn.Module):
 class TransformerBackbone(nn.Module):
     def __init__(self, n_samples=32000, n_heads=4, n_layers=2, dropout=0.1):
         super().__init__()
-        self.cnn = CNNEncoder(n_samples=n_samples)  # exposes .channels and .n_tokens
+        self.cnn = CNNEncoder(n_samples=n_samples)  
         d_model = self.cnn.channels
 
         self.transformer = TransformerEncoder(
@@ -255,7 +255,7 @@ class TransformerBackbone(nn.Module):
             n_layers=n_layers,
             dropout=dropout,
         )
-        self.num_features = d_model * 2  # mean + max pooling
+        self.num_features = d_model * 2  
 
     def forward(self, x):
         x = self.cnn(x)
