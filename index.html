@@ -4,20 +4,57 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FMSync Showcase</title>
+    <title>Download model</title>
     <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
+    <header>
+        <h1>
+            <a href="best_model.pt" download>Download model</a>
+        </h1>
+    </header>
+
     <main>
-        <h1>FMSync Showcase</h1>
-        <p>Enjoy!</p>
+        <div class="columns">
 
-        <!-- Audio players can go here later -->
+            <section>
+                <h2>Original Audio</h2>
 
-        <!-- Download links can go here later -->
+                <div class="audio-item">
+                    <h3>Audio title 1</h3>
+                    <audio controls>
+                        <source src="audio/original-1.mp3" type="audio/mpeg">
+                    </audio>
+                </div>
 
+                <div class="audio-item">
+                    <h3>Audio title 2</h3>
+                    <audio controls>
+                        <source src="audio/original-2.mp3" type="audio/mpeg">
+                    </audio>
+                </div>
+            </section>
+
+            <section>
+                <h2>FMSync Recreation</h2>
+
+                <div class="audio-item">
+                    <h3>Audio title 1</h3>
+                    <audio controls>
+                        <source src="audio/recreation-1.mp3" type="audio/mpeg">
+                    </audio>
+                </div>
+
+                <div class="audio-item">
+                    <h3>Audio title 2</h3>
+                    <audio controls>
+                        <source src="audio/recreation-2.mp3" type="audio/mpeg">
+                    </audio>
+                </div>
+            </section>
+
+        </div>
     </main>
 
 </body>
