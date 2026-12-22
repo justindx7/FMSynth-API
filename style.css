@@ -82,8 +82,16 @@ audio {
 }
 
 .demo-section {
-    max-width: none;
-    margin: 50px 0;
-    padding: 0 16px;
+    max-width: 900px;
+    margin: 50px auto;
+    padding: 0 24px;
     text-align: center;
+}
+
+.demo {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
 }
