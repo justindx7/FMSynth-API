@@ -2,7 +2,7 @@
 
 This tool generates patches compatible with the Yamaha DX7 FM Synth (and therefore also Dexed) from audio input samples.
 
-This code is part of our submission for the final project of the Audio Processing and Indexing course. This course is part of the Master Computer Science at Leiden University.
+This code is part of our submission for the final project of the Audio Processing and Indexing course. This course is part of the Master Computer Science at Leiden University. Example audio input can be found in audio/input. You can listen to generated patches on our [website](https://justindx7.github.io/FMSynth-API/).
 
 ## Usage
 ```shell
